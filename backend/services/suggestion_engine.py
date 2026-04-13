@@ -44,13 +44,44 @@ async def build_inventory_ingredient_set(session: AsyncSession) -> set[int]:
     # Load all ingredients for tree traversal
     all_ings = await _load_all_ingredients(session)
 
-    # Expand each bottle's ingredient to all ancestors
+    # Expand each bottle's ingredient to ancestors, stopping before broad categories.
+    # Root nodes (parent_id=None): "Spirits", "Liqueurs", "Mixers", etc. — too broad.
+    # Second-level nodes (parent of parent is root): "Whiskey", "Orange Liqueur",
+    # "Coffee Liqueur" — these ARE useful. Having Maker's Mark means you have bourbon
+    # AND whiskey, but NOT all spirits.
+    root_ids = {ing_id for ing_id, ing in all_ings.items() if ing.parent_id is None}
+
     inventory_set: set[int] = set()
     for ing_id in bottle_ing_ids:
         current = all_ings.get(ing_id)
         while current:
+            if current.id in root_ids:
+                break  # Don't include root categories
             inventory_set.add(current.id)
             current = all_ings.get(current.parent_id) if current.parent_id else None
+
+    # Also match name-variants: "Fresh Lemon Juice" should match "Lemon Juice".
+    # Instead of broad sibling matching, do fuzzy name matching against all
+    # ingredients. If an inventory ingredient's name contains another ingredient's
+    # name (or vice versa), treat them as equivalent.
+    inv_names: dict[int, str] = {}
+    for ing_id in inventory_set:
+        ing = all_ings.get(ing_id)
+        if ing:
+            inv_names[ing_id] = ing.name.lower()
+
+    variant_ids: set[int] = set()
+    for other_id, other in all_ings.items():
+        if other_id in inventory_set or other_id in root_ids:
+            continue
+        other_lower = other.name.lower()
+        for inv_id, inv_lower in inv_names.items():
+            # Match if one name contains the other (handles "Fresh Lemon Juice" ↔ "Lemon Juice")
+            if (other_lower in inv_lower or inv_lower in other_lower) and len(min(other_lower, inv_lower, key=len)) >= 4:
+                variant_ids.add(other_id)
+                break
+
+    inventory_set.update(variant_ids)
 
     return inventory_set
 
