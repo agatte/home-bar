@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { QRCodeSVG } from 'qrcode.react';
 import type { Recipe } from '../types';
 import { usePartyMode } from '../hooks/usePartyMode';
 import { useApi } from '../hooks/useApi';
@@ -108,18 +109,26 @@ export default function Settings() {
               </div>
             )}
 
-            {/* Guest menu link */}
-            <div className="p-4 rounded-xl mb-6" style={{ background: 'var(--bg-base)', border: '1px solid var(--border)' }}>
-              <p className="text-xs text-[var(--text-muted)] mb-2">Share this link with guests:</p>
-              <div className="flex gap-2">
-                <code className="flex-1 text-sm text-[var(--gold)] bg-transparent py-1 truncate">{guestUrl}</code>
-                <button
-                  onClick={() => navigator.clipboard.writeText(guestUrl)}
-                  className="px-3 py-1 text-xs rounded-lg cursor-pointer transition-colors"
-                  style={{ background: 'var(--gold-dim)', color: 'var(--gold)', border: '1px solid var(--gold-border)' }}
-                >
-                  Copy
-                </button>
+            {/* Guest menu link + QR code */}
+            <div className="p-5 rounded-xl mb-6" style={{ background: 'var(--bg-base)', border: '1px solid var(--border)' }}>
+              <p className="text-xs text-[var(--text-muted)] mb-3">Share with guests:</p>
+              <div className="flex gap-5 items-start">
+                {/* QR Code */}
+                <div className="shrink-0 p-3 rounded-xl bg-white">
+                  <QRCodeSVG value={guestUrl} size={120} bgColor="#ffffff" fgColor="#1a1a1a" level="M" />
+                </div>
+                {/* URL + copy */}
+                <div className="flex-1 min-w-0">
+                  <p className="text-xs text-[var(--text-muted)] mb-2">Or share this link:</p>
+                  <code className="block text-sm text-[var(--gold)] bg-transparent py-1 break-all">{guestUrl}</code>
+                  <button
+                    onClick={() => navigator.clipboard.writeText(guestUrl)}
+                    className="mt-3 px-4 py-2 text-xs rounded-lg cursor-pointer transition-colors"
+                    style={{ background: 'var(--gold-dim)', color: 'var(--gold)', border: '1px solid var(--gold-border)' }}
+                  >
+                    Copy Link
+                  </button>
+                </div>
               </div>
             </div>
 
@@ -195,6 +204,9 @@ export default function Settings() {
         )}
       </div>
 
+      {/* PARTY HISTORY */}
+      <PartyHistory />
+
       {/* VENMO */}
       <div className="glass-card p-8 mb-6">
         <h2 className="text-xs uppercase tracking-[0.2em] text-[var(--text-muted)] mb-5">Tip Jar</h2>
@@ -248,6 +260,88 @@ export default function Settings() {
             <div key={l} className="flex justify-between"><dt className="text-[var(--text-muted)]">{l}</dt><dd className="font-mono text-xs text-[var(--text-secondary)]">{v}</dd></div>
           ))}
         </dl>
+      </div>
+    </div>
+  );
+}
+
+interface PartySessionHistory {
+  id: number;
+  name: string;
+  started_at: string;
+  ended_at: string | null;
+  stats: {
+    total_orders: number;
+    unique_guests: number;
+    most_popular: string | null;
+    most_popular_count: number;
+    peak_hour: number | null;
+    total_cancelled: number;
+  } | null;
+}
+
+function PartyHistory() {
+  const { data, loading } = useApi<{ sessions: PartySessionHistory[]; count: number }>('/api/party/history');
+  const sessions = data?.sessions?.filter(s => s.ended_at) || []; // Only show completed sessions
+
+  if (loading || sessions.length === 0) return null;
+
+  const formatDate = (iso: string) => {
+    const d = new Date(iso);
+    return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+  };
+
+  const formatTime = (iso: string) => {
+    const d = new Date(iso);
+    return d.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
+  };
+
+  const formatHour = (hour: number | null) => {
+    if (hour === null) return '—';
+    const ampm = hour >= 12 ? 'PM' : 'AM';
+    const h = hour % 12 || 12;
+    return `${h} ${ampm}`;
+  };
+
+  return (
+    <div className="glass-card p-8 mb-6">
+      <h2 className="text-xs uppercase tracking-[0.2em] text-[var(--text-muted)] mb-5">Party History</h2>
+      <div className="space-y-4">
+        {sessions.map((s) => (
+          <div key={s.id} className="p-4 rounded-xl" style={{ background: 'var(--bg-base)', border: '1px solid var(--border-subtle)' }}>
+            <div className="flex items-start justify-between mb-3">
+              <div>
+                <h3 className="text-sm font-medium text-[var(--text-primary)]">{s.name}</h3>
+                <p className="text-xs text-[var(--text-muted)] mt-0.5">
+                  {formatDate(s.started_at)} &middot; {formatTime(s.started_at)}
+                  {s.ended_at && <span> — {formatTime(s.ended_at)}</span>}
+                </p>
+              </div>
+            </div>
+            {s.stats && (
+              <div className="grid grid-cols-4 gap-3">
+                <div className="text-center">
+                  <div className="text-lg font-mono text-[var(--gold)]">{s.stats.total_orders}</div>
+                  <div className="text-xs text-[var(--text-muted)]">Drinks</div>
+                </div>
+                <div className="text-center">
+                  <div className="text-lg font-mono text-[var(--text-secondary)]">{s.stats.unique_guests}</div>
+                  <div className="text-xs text-[var(--text-muted)]">Guests</div>
+                </div>
+                <div className="text-center">
+                  <div className="text-sm font-medium text-[var(--text-secondary)] truncate" title={s.stats.most_popular || undefined}>
+                    {s.stats.most_popular || '—'}
+                  </div>
+                  <div className="text-xs text-[var(--text-muted)]">Top Drink</div>
+                </div>
+                <div className="text-center">
+                  <div className="text-lg font-mono text-[var(--text-secondary)]">{formatHour(s.stats.peak_hour)}</div>
+                  <div className="text-xs text-[var(--text-muted)]">Peak</div>
+                </div>
+              </div>
+            )}
+          </div>
+        ))}
       </div>
     </div>
   );

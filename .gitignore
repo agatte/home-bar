@@ -39,6 +39,9 @@ desktop.ini
 # Claude
 .claude/
 
+# Design system generated files
+design-system/
+
 # Screenshots / audit images
 *.png
 .playwright-mcp/
