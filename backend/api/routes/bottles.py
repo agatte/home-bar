@@ -11,6 +11,10 @@ from backend.services import ingredient_service, inventory_service
 
 router = APIRouter(prefix="/api/bottles", tags=["bottles"])
 
+# Root category names that are too generic to be useful as a "type" label
+_ROOT_NAMES = {"Spirits", "Liqueurs", "Wines & Fortified", "Bitters", "Syrups",
+               "Juices", "Mixers", "Garnishes", "Condiments"}
+
 
 class BarcodeScan(BaseModel):
     """Schema for barcode scan request."""
@@ -18,13 +22,54 @@ class BarcodeScan(BaseModel):
     barcode: str
 
 
-def _bottle_dict(bottle: Bottle, ingredient_name: str | None = None) -> dict:
+async def _build_type_map(session: AsyncSession, ing_ids: set[int]) -> dict[int, str]:
+    """For each ingredient ID, walk up the tree to find the best 'type' label.
+
+    Returns the parent name that's one level below root categories.
+    E.g., Tito's Vodka → Vodka, Maker's Mark → Bourbon.
+    """
+    if not ing_ids:
+        return {}
+
+    # Load all ingredients for tree walking
+    all_result = await session.execute(select(Ingredient))
+    all_ings = {i.id: i for i in all_result.scalars().all()}
+
+    type_map: dict[int, str] = {}
+    for ing_id in ing_ids:
+        ing = all_ings.get(ing_id)
+        if not ing:
+            continue
+
+        # Walk up to the direct parent — that's the most useful type label.
+        # E.g., Maker's Mark → parent is Bourbon, Tito's Vodka → parent is Vodka.
+        # If the parent is a root category (Spirits, Liqueurs), use the ingredient itself.
+        if ing.parent_id and ing.parent_id in all_ings:
+            parent = all_ings[ing.parent_id]
+            if parent.name in _ROOT_NAMES:
+                # Parent is too generic (e.g., "Spirits"), use self
+                type_map[ing_id] = ing.name
+            else:
+                type_map[ing_id] = parent.name
+        elif ing.name not in _ROOT_NAMES:
+            # No parent, use self (e.g., bottle mapped directly to "Vodka")
+            type_map[ing_id] = ing.name
+
+    return type_map
+
+
+def _bottle_dict(
+    bottle: Bottle,
+    ingredient_name: str | None = None,
+    ingredient_type: str | None = None,
+) -> dict:
     """Serialize a bottle to a dict."""
     return {
         "id": bottle.id,
         "name": bottle.name,
         "ingredient_id": bottle.ingredient_id,
         "ingredient_name": ingredient_name,
+        "ingredient_type": ingredient_type,
         "brand": bottle.brand,
         "volume_ml": bottle.volume_ml,
         "current_amount_pct": bottle.current_amount_pct,
@@ -78,8 +123,13 @@ async def list_bottles(
         cat_ids = {i.id for i in cat_result.scalars().all()}
         bottles = [b for b in bottles if b.ingredient_id in cat_ids]
 
+    type_map = await _build_type_map(session, ing_ids)
+
     return {
-        "bottles": [_bottle_dict(b, ing_map.get(b.ingredient_id)) for b in bottles],
+        "bottles": [
+            _bottle_dict(b, ing_map.get(b.ingredient_id), type_map.get(b.ingredient_id))
+            for b in bottles
+        ],
         "count": len(bottles),
     }
 
@@ -111,9 +161,13 @@ async def get_low_stock(session: AsyncSession = Depends(get_session)) -> dict:
         select(Ingredient).where(Ingredient.id.in_(ing_ids)) if ing_ids else select(Ingredient).where(False)
     )
     ing_map = {i.id: i.name for i in ing_result.scalars().all()}
+    type_map = await _build_type_map(session, ing_ids)
 
     return {
-        "bottles": [_bottle_dict(b, ing_map.get(b.ingredient_id)) for b in bottles],
+        "bottles": [
+            _bottle_dict(b, ing_map.get(b.ingredient_id), type_map.get(b.ingredient_id))
+            for b in bottles
+        ],
         "count": len(bottles),
     }
 
@@ -133,7 +187,8 @@ async def create_bottle(
     await session.commit()
     await session.refresh(bottle)
 
-    return _bottle_dict(bottle, ing.name)
+    type_map = await _build_type_map(session, {bottle.ingredient_id})
+    return _bottle_dict(bottle, ing.name, type_map.get(bottle.ingredient_id))
 
 
 @router.get("/{bottle_id}")
@@ -148,7 +203,8 @@ async def get_bottle(
         raise HTTPException(status_code=404, detail="Bottle not found")
 
     ing = await ingredient_service.get_by_id(session, bottle.ingredient_id)
-    return _bottle_dict(bottle, ing.name if ing else None)
+    type_map = await _build_type_map(session, {bottle.ingredient_id})
+    return _bottle_dict(bottle, ing.name if ing else None, type_map.get(bottle.ingredient_id))
 
 
 @router.put("/{bottle_id}")
@@ -176,7 +232,8 @@ async def update_bottle(
     await session.refresh(bottle)
 
     ing = await ingredient_service.get_by_id(session, bottle.ingredient_id)
-    return _bottle_dict(bottle, ing.name if ing else None)
+    type_map = await _build_type_map(session, {bottle.ingredient_id})
+    return _bottle_dict(bottle, ing.name if ing else None, type_map.get(bottle.ingredient_id))
 
 
 @router.delete("/{bottle_id}")
@@ -209,4 +266,5 @@ async def adjust_stock(
         raise HTTPException(status_code=404, detail="Bottle not found")
 
     ing = await ingredient_service.get_by_id(session, bottle.ingredient_id)
-    return _bottle_dict(bottle, ing.name if ing else None)
+    type_map = await _build_type_map(session, {bottle.ingredient_id})
+    return _bottle_dict(bottle, ing.name if ing else None, type_map.get(bottle.ingredient_id))

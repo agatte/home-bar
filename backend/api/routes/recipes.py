@@ -8,7 +8,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from backend.api.schemas.recipes import RecipeCreate, RecipeUpdate
 from backend.database import get_session
 from backend.models import Ingredient, Recipe, RecipeIngredient
-from backend.services import ingredient_service
+from backend.services import ingredient_service, suggestion_engine
 
 router = APIRouter(prefix="/api/recipes", tags=["recipes"])
 
@@ -284,3 +284,50 @@ async def toggle_favorite(
     recipe.is_favorite = not recipe.is_favorite
     await session.commit()
     return {"id": recipe.id, "is_favorite": recipe.is_favorite}
+
+
+@router.get("/{recipe_id}/scale")
+async def scale_recipe(
+    recipe_id: int,
+    servings: float = Query(1, ge=0.5, le=50),
+    session: AsyncSession = Depends(get_session),
+) -> dict:
+    """Return a recipe with scaled ingredient amounts."""
+    result = await session.execute(select(Recipe).where(Recipe.id == recipe_id))
+    recipe = result.scalars().first()
+    if not recipe:
+        raise HTTPException(status_code=404, detail="Recipe not found")
+
+    ingredients = await _get_recipe_ingredients(session, recipe.id)
+
+    # Scale amounts
+    for ing in ingredients:
+        if ing["amount"] is not None and not ing["is_garnish"]:
+            ing["amount"] = round(ing["amount"] * servings, 2)
+
+    d = _recipe_dict(recipe, ingredients)
+    d["servings"] = servings
+    return d
+
+
+@router.get("/{recipe_id}/availability")
+async def get_availability(
+    recipe_id: int,
+    session: AsyncSession = Depends(get_session),
+) -> dict:
+    """Check ingredient availability for a recipe against current inventory."""
+    result = await suggestion_engine.get_recipe_availability(session, recipe_id)
+    if not result:
+        raise HTTPException(status_code=404, detail="Recipe not found")
+    return result
+
+
+@router.get("/{recipe_id}/similar")
+async def get_similar(
+    recipe_id: int,
+    limit: int = Query(4, ge=1, le=10),
+    session: AsyncSession = Depends(get_session),
+) -> dict:
+    """Get similar cocktails based on shared ingredients."""
+    recipes = await suggestion_engine.get_similar_recipes(session, recipe_id, limit)
+    return {"recipes": recipes, "count": len(recipes)}

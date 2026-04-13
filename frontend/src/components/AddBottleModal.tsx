@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { Ingredient } from '../types';
 import api from '../lib/api';
 
@@ -11,25 +11,87 @@ interface AddBottleModalProps {
 export default function AddBottleModal({ open, onClose, onCreated }: AddBottleModalProps) {
   const [name, setName] = useState('');
   const [ingredientId, setIngredientId] = useState<number | null>(null);
+  const [ingredientName, setIngredientName] = useState('');
+  const [ingOverride, setIngOverride] = useState('');
+  const [showIngDropdown, setShowIngDropdown] = useState(false);
   const [brand, setBrand] = useState('');
   const [volumeMl, setVolumeMl] = useState(750);
   const [cost, setCost] = useState('');
   const [barcode, setBarcode] = useState('');
+  const [showBarcode, setShowBarcode] = useState(false);
   const [scanning, setScanning] = useState(false);
   const [scanError, setScanError] = useState('');
   const [ingredients, setIngredients] = useState<Ingredient[]>([]);
-  const [ingSearch, setIngSearch] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
+  const autoMatchRef = useRef<ReturnType<typeof setTimeout>>(undefined);
 
   useEffect(() => {
     if (!open) return;
     api.get<{ ingredients: Ingredient[] }>('/api/ingredients/').then((d) => setIngredients(d.ingredients));
   }, [open]);
 
-  const filteredIngs = ingSearch
-    ? ingredients.filter((i) => i.name.toLowerCase().includes(ingSearch.toLowerCase()))
-    : ingredients;
+  // Auto-match ingredient as user types bottle name
+  useEffect(() => {
+    if (autoMatchRef.current) clearTimeout(autoMatchRef.current);
+    if (!name.trim() || ingOverride) return;
+
+    autoMatchRef.current = setTimeout(() => {
+      const match = findBestMatch(name, ingredients);
+      if (match) {
+        setIngredientId(match.id);
+        setIngredientName(match.name);
+      }
+    }, 300);
+  }, [name, ingredients, ingOverride]);
+
+  const findBestMatch = (query: string, ings: Ingredient[]): Ingredient | null => {
+    const q = query.toLowerCase().trim();
+    if (!q) return null;
+
+    // 1. Exact name match (e.g., "Maker's Mark" → Maker's Mark ingredient)
+    const exact = ings.find((i) => i.name.toLowerCase() === q);
+    if (exact) return exact;
+
+    // 2. Name starts with query or query starts with ingredient name
+    const startsWith = ings.find(
+      (i) => i.name.toLowerCase().startsWith(q) || q.startsWith(i.name.toLowerCase())
+    );
+    if (startsWith) return startsWith;
+
+    // 3. Any word in the bottle name matches an ingredient
+    const words = q.split(/\s+/);
+    for (const word of words) {
+      if (word.length < 3) continue;
+      const wordMatch = ings.find(
+        (i) => i.name.toLowerCase() === word ||
+               i.name.toLowerCase().includes(word)
+      );
+      if (wordMatch) return wordMatch;
+    }
+
+    // 4. Ingredient name appears anywhere in the query
+    const containsMatch = ings
+      .filter((i) => q.includes(i.name.toLowerCase()) && i.name.length > 2)
+      .sort((a, b) => b.name.length - a.name.length);
+    if (containsMatch.length > 0) return containsMatch[0];
+
+    return null;
+  };
+
+  const handleIngOverride = (ing: Ingredient) => {
+    setIngredientId(ing.id);
+    setIngredientName(ing.name);
+    setIngOverride(ing.name);
+    setShowIngDropdown(false);
+  };
+
+  const ingSearchText = ingOverride || '';
+  const filteredIngs = showIngDropdown && ingSearchText
+    ? ingredients.filter((i) => i.name.toLowerCase().includes(ingSearchText.toLowerCase()))
+    : showIngDropdown
+    ? ingredients.filter((i) => !i.parent_id || i.category !== 'other').slice(0, 30)
+    : [];
 
   const handleScan = async () => {
     if (!barcode.trim()) return;
@@ -40,9 +102,13 @@ export default function AddBottleModal({ open, onClose, onCreated }: AddBottleMo
       setName(result.name);
       if (result.brand) setBrand(result.brand);
       setVolumeMl(result.volume_ml);
-      if (result.suggested_ingredient_id) setIngredientId(result.suggested_ingredient_id);
+      if (result.suggested_ingredient_id) {
+        setIngredientId(result.suggested_ingredient_id);
+        const ing = ingredients.find((i) => i.id === result.suggested_ingredient_id);
+        if (ing) setIngredientName(ing.name);
+      }
     } catch {
-      setScanError('Product not found');
+      setScanError('Product not found — enter details manually');
     } finally {
       setScanning(false);
     }
@@ -51,7 +117,7 @@ export default function AddBottleModal({ open, onClose, onCreated }: AddBottleMo
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!name.trim() || !ingredientId) {
-      setError('Name and ingredient are required');
+      setError(!name.trim() ? 'Enter a bottle name' : 'Select an ingredient type (click the matched type below the name to change it)');
       return;
     }
     setSubmitting(true);
@@ -79,11 +145,14 @@ export default function AddBottleModal({ open, onClose, onCreated }: AddBottleMo
   const resetForm = () => {
     setName('');
     setIngredientId(null);
+    setIngredientName('');
+    setIngOverride('');
+    setShowIngDropdown(false);
     setBrand('');
     setVolumeMl(750);
     setCost('');
     setBarcode('');
-    setIngSearch('');
+    setShowBarcode(false);
     setError('');
     setScanError('');
   };
@@ -92,66 +161,76 @@ export default function AddBottleModal({ open, onClose, onCreated }: AddBottleMo
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60" onClick={onClose}>
-      <div className="bg-slate-800 rounded-xl p-6 w-full max-w-md border border-slate-700 shadow-xl" onClick={(e) => e.stopPropagation()}>
-        <h2 className="text-lg font-semibold text-slate-200 mb-4">Add Bottle</h2>
-
-        {/* Barcode scan */}
-        <div className="flex gap-2 mb-4">
-          <input
-            type="text"
-            placeholder="Barcode (UPC/EAN)"
-            value={barcode}
-            onChange={(e) => setBarcode(e.target.value)}
-            className="flex-1 bg-slate-900 border border-slate-600 rounded-md px-3 py-2 text-sm text-slate-200 placeholder-slate-500 focus:border-amber-500 focus:outline-none"
-          />
-          <button
-            onClick={handleScan}
-            disabled={scanning}
-            className="px-3 py-2 bg-amber-600 hover:bg-amber-500 text-white text-sm font-medium rounded-md disabled:opacity-50 transition-colors"
-          >
-            {scanning ? 'Scanning...' : 'Scan'}
-          </button>
-        </div>
-        {scanError && <p className="text-red-400 text-xs mb-3">{scanError}</p>}
+      <div className="bg-[var(--bg-surface)] rounded-xl p-6 w-full max-w-md border border-[var(--border)] shadow-2xl max-h-[90vh] overflow-y-auto" onClick={(e) => e.stopPropagation()}>
+        <h2 className="text-lg font-semibold text-[var(--text-primary)] mb-4">Add Bottle</h2>
 
         <form onSubmit={handleSubmit} className="space-y-3">
-          <input
-            type="text"
-            placeholder="Bottle name *"
-            value={name}
-            onChange={(e) => setName(e.target.value)}
-            className="w-full bg-slate-900 border border-slate-600 rounded-md px-3 py-2 text-sm text-slate-200 placeholder-slate-500 focus:border-amber-500 focus:outline-none"
-            required
-          />
-
-          {/* Ingredient selector */}
+          {/* Bottle name — primary input */}
           <div>
             <input
               type="text"
-              placeholder="Search ingredient type *"
-              value={ingSearch}
-              onChange={(e) => setIngSearch(e.target.value)}
-              className="w-full bg-slate-900 border border-slate-600 rounded-md px-3 py-2 text-sm text-slate-200 placeholder-slate-500 focus:border-amber-500 focus:outline-none"
+              placeholder="What bottle? (e.g., Maker's Mark, Tito's, Cointreau)"
+              value={name}
+              onChange={(e) => { setName(e.target.value); setIngOverride(''); }}
+              className="w-full bg-[var(--bg-base)] border border-[var(--border-subtle)] rounded-lg px-3 py-2.5 text-sm text-[var(--text-primary)] placeholder-[var(--text-muted)] focus:border-[var(--accent)] focus:outline-none transition-colors"
+              autoFocus
             />
-            {ingSearch && (
-              <div className="mt-1 max-h-32 overflow-y-auto bg-slate-900 border border-slate-600 rounded-md">
-                {filteredIngs.slice(0, 20).map((ing) => (
-                  <button
-                    key={ing.id}
-                    type="button"
-                    onClick={() => { setIngredientId(ing.id); setIngSearch(ing.name); }}
-                    className={`w-full text-left px-3 py-1.5 text-sm hover:bg-slate-700 ${ingredientId === ing.id ? 'text-amber-400' : 'text-slate-300'}`}
-                  >
-                    {ing.name}
-                    <span className="text-slate-500 ml-2 text-xs">{ing.category}</span>
-                  </button>
-                ))}
+
+            {/* Auto-matched ingredient display */}
+            {ingredientId && (
+              <div className="flex items-center gap-2 mt-1.5">
+                <span className="text-xs text-slate-500">Type:</span>
+                <span className="text-xs text-[var(--accent)] font-medium">{ingredientName}</span>
+                <button
+                  type="button"
+                  onClick={() => setShowIngDropdown(!showIngDropdown)}
+                  className="text-xs text-[var(--text-muted)] hover:text-[var(--text-secondary)] underline underline-offset-2 cursor-pointer"
+                >
+                  change
+                </button>
               </div>
             )}
-            {ingredientId && !ingSearch && (
-              <p className="text-xs text-amber-400 mt-1">
-                Selected: {ingredients.find((i) => i.id === ingredientId)?.name}
-              </p>
+            {!ingredientId && name.trim() && (
+              <div className="flex items-center gap-2 mt-1.5">
+                <span className="text-xs text-slate-500">No auto-match —</span>
+                <button
+                  type="button"
+                  onClick={() => setShowIngDropdown(true)}
+                  className="text-xs text-[var(--accent)] hover:text-amber-500 underline underline-offset-2 cursor-pointer"
+                >
+                  select type manually
+                </button>
+              </div>
+            )}
+
+            {/* Ingredient override dropdown */}
+            {showIngDropdown && (
+              <div className="mt-1">
+                <input
+                  type="text"
+                  placeholder="Search types (bourbon, vodka, liqueur...)"
+                  value={ingOverride}
+                  onChange={(e) => setIngOverride(e.target.value)}
+                  className="w-full bg-[var(--bg-base)] border border-[var(--border-subtle)] rounded-lg px-3 py-1.5 text-xs text-[var(--text-primary)] placeholder-[var(--text-muted)] focus:border-[var(--accent)] focus:outline-none transition-colors"
+                  autoFocus
+                />
+                <div className="mt-1 max-h-36 overflow-y-auto bg-[var(--bg-base)] border border-[var(--border-subtle)] rounded-lg">
+                  {filteredIngs.slice(0, 25).map((ing) => (
+                    <button
+                      key={ing.id}
+                      type="button"
+                      onClick={() => handleIngOverride(ing)}
+                      className={`w-full text-left px-3 py-1.5 text-xs hover:bg-stone-800 cursor-pointer ${ingredientId === ing.id ? 'text-amber-400' : 'text-slate-300'}`}
+                    >
+                      {ing.name}
+                      <span className="text-stone-600 ml-2">{ing.category}</span>
+                    </button>
+                  ))}
+                  {filteredIngs.length === 0 && (
+                    <p className="px-3 py-2 text-xs text-slate-500">No matches</p>
+                  )}
+                </div>
+              </div>
             )}
           </div>
 
@@ -160,7 +239,7 @@ export default function AddBottleModal({ open, onClose, onCreated }: AddBottleMo
             placeholder="Brand (optional)"
             value={brand}
             onChange={(e) => setBrand(e.target.value)}
-            className="w-full bg-slate-900 border border-slate-600 rounded-md px-3 py-2 text-sm text-slate-200 placeholder-slate-500 focus:border-amber-500 focus:outline-none"
+            className="w-full bg-[var(--bg-base)] border border-[var(--border-subtle)] rounded-lg px-3 py-2 text-sm text-[var(--text-primary)] placeholder-[var(--text-muted)] focus:border-[var(--accent)] focus:outline-none transition-colors"
           />
 
           <div className="flex gap-3">
@@ -169,15 +248,47 @@ export default function AddBottleModal({ open, onClose, onCreated }: AddBottleMo
               placeholder="Volume (ml)"
               value={volumeMl}
               onChange={(e) => setVolumeMl(parseInt(e.target.value) || 750)}
-              className="flex-1 bg-slate-900 border border-slate-600 rounded-md px-3 py-2 text-sm text-slate-200 placeholder-slate-500 focus:border-amber-500 focus:outline-none"
+              className="flex-1 bg-[var(--bg-base)] border border-[var(--border-subtle)] rounded-lg px-3 py-2 text-sm text-[var(--text-primary)] placeholder-[var(--text-muted)] focus:border-[var(--accent)] focus:outline-none transition-colors"
             />
             <input
               type="text"
               placeholder="Cost ($)"
               value={cost}
               onChange={(e) => setCost(e.target.value)}
-              className="flex-1 bg-slate-900 border border-slate-600 rounded-md px-3 py-2 text-sm text-slate-200 placeholder-slate-500 focus:border-amber-500 focus:outline-none"
+              className="flex-1 bg-[var(--bg-base)] border border-[var(--border-subtle)] rounded-lg px-3 py-2 text-sm text-[var(--text-primary)] placeholder-[var(--text-muted)] focus:border-[var(--accent)] focus:outline-none transition-colors"
             />
+          </div>
+
+          {/* Barcode — collapsible */}
+          <div>
+            {!showBarcode ? (
+              <button
+                type="button"
+                onClick={() => setShowBarcode(true)}
+                className="text-xs text-[var(--text-muted)] hover:text-[var(--text-secondary)] underline underline-offset-2 cursor-pointer"
+              >
+                + Add barcode (UPC/EAN)
+              </button>
+            ) : (
+              <div className="flex gap-2">
+                <input
+                  type="text"
+                  placeholder="UPC / EAN barcode"
+                  value={barcode}
+                  onChange={(e) => setBarcode(e.target.value)}
+                  className="flex-1 bg-[var(--bg-base)] border border-[var(--border-subtle)] rounded-lg px-3 py-2 text-sm text-[var(--text-primary)] placeholder-[var(--text-muted)] focus:border-[var(--accent)] focus:outline-none transition-colors"
+                />
+                <button
+                  type="button"
+                  onClick={handleScan}
+                  disabled={scanning || !barcode.trim()}
+                  className="px-3 py-2 bg-stone-800 hover:bg-stone-700 text-[var(--text-secondary)] text-sm rounded-lg disabled:opacity-50 transition-colors cursor-pointer"
+                >
+                  {scanning ? '...' : 'Lookup'}
+                </button>
+              </div>
+            )}
+            {scanError && <p className="text-[var(--accent)] text-xs mt-1">{scanError}</p>}
           </div>
 
           {error && <p className="text-red-400 text-sm">{error}</p>}
@@ -186,14 +297,14 @@ export default function AddBottleModal({ open, onClose, onCreated }: AddBottleMo
             <button
               type="button"
               onClick={() => { resetForm(); onClose(); }}
-              className="flex-1 px-3 py-2 bg-slate-700 hover:bg-slate-600 text-slate-300 text-sm rounded-md transition-colors"
+              className="flex-1 px-3 py-2 bg-stone-800 hover:bg-stone-700 text-[var(--text-secondary)] text-sm rounded-lg transition-colors cursor-pointer"
             >
               Cancel
             </button>
             <button
               type="submit"
               disabled={submitting}
-              className="flex-1 px-3 py-2 bg-amber-600 hover:bg-amber-500 text-white text-sm font-medium rounded-md disabled:opacity-50 transition-colors"
+              className="flex-1 px-3 py-2 bg-[var(--accent)] hover:bg-amber-600 text-white text-sm font-medium rounded-lg disabled:opacity-50 transition-colors cursor-pointer"
             >
               {submitting ? 'Adding...' : 'Add Bottle'}
             </button>

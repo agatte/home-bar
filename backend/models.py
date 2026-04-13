@@ -162,6 +162,60 @@ class IngredientSubstitution(Base):
     )
 
 
+class PartySession(Base):
+    """A party mode session for tracking orders and analytics."""
+
+    __tablename__ = "party_sessions"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    name: Mapped[Optional[str]] = mapped_column(String(200), nullable=True)
+    started_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        default=lambda: datetime.now(timezone.utc),
+    )
+    ended_at: Mapped[Optional[datetime]] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    menu_recipe_ids: Mapped[Optional[dict]] = mapped_column(JSON, nullable=True)
+    stats: Mapped[Optional[dict]] = mapped_column(JSON, nullable=True)
+
+    orders: Mapped[list["Order"]] = relationship(
+        "Order", back_populates="session", cascade="all, delete-orphan"
+    )
+
+
+class Order(Base):
+    """A guest drink order in the queue."""
+
+    __tablename__ = "orders"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    session_id: Mapped[Optional[int]] = mapped_column(
+        Integer, ForeignKey("party_sessions.id"), nullable=True
+    )
+    recipe_id: Mapped[int] = mapped_column(
+        Integer, ForeignKey("recipes.id"), nullable=False
+    )
+    guest_name: Mapped[str] = mapped_column(String(100), nullable=False)
+    status: Mapped[str] = mapped_column(String(20), nullable=False, default="pending")
+    notes: Mapped[Optional[str]] = mapped_column(String(500), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        default=lambda: datetime.now(timezone.utc),
+    )
+    started_at: Mapped[Optional[datetime]] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    completed_at: Mapped[Optional[datetime]] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+
+    session: Mapped[Optional["PartySession"]] = relationship(
+        "PartySession", back_populates="orders"
+    )
+    recipe: Mapped["Recipe"] = relationship("Recipe")
+
+
 class AppSetting(Base):
     """Key-value store for persistent app settings."""
 

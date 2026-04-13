@@ -13,6 +13,72 @@ from backend.services.ingredient_service import find_or_create
 
 logger = logging.getLogger("home_bar.import")
 
+# Color inference: map ingredient keywords to drink colors
+COCKTAIL_COLORS: dict[str, str] = {
+    # Spirit-based defaults
+    "bourbon": "#c77d2a",
+    "whiskey": "#c77d2a",
+    "rye whiskey": "#b5722a",
+    "scotch": "#d4a050",
+    "rum": "#c9913a",
+    "dark rum": "#8b4513",
+    "light rum": "#f5e6cc",
+    "vodka": "#e8e4df",
+    "gin": "#d4e8d0",
+    "tequila": "#f0e68c",
+    "mezcal": "#d4c070",
+    "cognac": "#b5651d",
+    "brandy": "#b5651d",
+    "absinthe": "#7fbd32",
+    "champagne": "#f7e7a0",
+    "prosecco": "#f7e7a0",
+    # Liqueur-based
+    "blue curacao": "#1e90ff",
+    "midori": "#00cc44",
+    "campari": "#cc2222",
+    "aperol": "#e86030",
+    "kahlua": "#3d1c00",
+    "coffee liqueur": "#3d1c00",
+    "creme de menthe": "#00cc77",
+    "creme de cassis": "#4a0020",
+    "chambord": "#6b0030",
+    "amaretto": "#c48030",
+    "chartreuse": "#7fff00",
+    # Juice/mixer-based
+    "cranberry juice": "#8b0020",
+    "orange juice": "#ff8c00",
+    "pineapple juice": "#f0d040",
+    "grapefruit juice": "#ff6b6b",
+    "lime juice": "#b8d430",
+    "lemon juice": "#f0e040",
+    "tomato juice": "#cc3030",
+    "grenadine": "#cc2040",
+    "coconut cream": "#f5f0e8",
+    "cream": "#f5f0e8",
+    "milk": "#f5f0e8",
+    "espresso": "#2d1a0e",
+    "coffee": "#3d2010",
+    # Category fallbacks
+    "classic": "#c77d2a",
+    "tiki": "#ff8c00",
+    "modern": "#a0a0a0",
+    "shot": "#cc2222",
+    "mocktail": "#90d060",
+}
+
+
+def infer_cocktail_color(ingredients: list[dict], category: str = "classic") -> str | None:
+    """Infer a cocktail's color from its primary ingredients."""
+    # Check ingredients in order (first ingredient is usually the base spirit)
+    for ing in ingredients:
+        name = ing.get("name", "").lower()
+        for keyword, color in COCKTAIL_COLORS.items():
+            if keyword in name:
+                return color
+
+    # Fall back to category
+    return COCKTAIL_COLORS.get(category)
+
 # Unicode fraction → decimal mapping
 _UNICODE_FRACTIONS: dict[str, float] = {
     "\u00bc": 0.25,   # 1/4
@@ -479,6 +545,10 @@ async def import_from_cocktaildb(
             else:
                 category = drink.get("category", "classic")
 
+            color_hex = infer_cocktail_color(
+                drink.get("ingredients", []), category
+            )
+
             recipe = Recipe(
                 name=drink["name"],
                 slug=slug,
@@ -486,6 +556,7 @@ async def import_from_cocktaildb(
                 glass_type=drink.get("glass_type"),
                 instructions=drink.get("instructions", ""),
                 image_url=drink.get("image_url"),
+                color_hex=color_hex,
                 source="cocktaildb",
                 source_id=drink["id"],
             )

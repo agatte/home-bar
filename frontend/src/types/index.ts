@@ -13,6 +13,7 @@ export interface Bottle {
   name: string;
   ingredient_id: number;
   ingredient_name: string | null;
+  ingredient_type: string | null;
   brand: string | null;
   volume_ml: number;
   current_amount_pct: number;
@@ -56,4 +57,84 @@ export interface Recipe {
   ingredients?: RecipeIngredient[];
   created_at: string | null;
   updated_at: string | null;
+}
+
+export interface MissingIngredient {
+  ingredient_id: number;
+  ingredient_name: string;
+  has_substitute: boolean;
+  substitute_name: string | null;
+  substitute_notes: string | null;
+}
+
+export interface RecipeSuggestion {
+  recipe: Recipe;
+  matched_count: number;
+  total_required: number;
+  truly_missing_count: number;
+  missing_ingredients: MissingIngredient[];
+}
+
+export interface IngredientAvailability {
+  ingredient_id: number;
+  ingredient_name: string;
+  status: 'have' | 'substitute' | 'missing' | 'optional';
+  substitute_name: string | null;
+  substitute_notes: string | null;
+  is_garnish: boolean;
+  is_optional: boolean;
+}
+
+export interface RecipeAvailability {
+  matched_count: number;
+  total_required: number;
+  truly_missing_count: number;
+  ingredients: IngredientAvailability[];
+}
+
+export interface ShoppingListItem {
+  ingredient_id: number;
+  ingredient_name: string;
+  ingredient_category: string;
+  unlocks_count: number;
+  unlocked_recipes: string[];
+}
+
+export type OrderStatus = 'pending' | 'making' | 'ready' | 'delivered' | 'cancelled';
+
+export interface Order {
+  id: number;
+  session_id: number | null;
+  recipe_id: number;
+  recipe_name: string;
+  guest_name: string;
+  status: OrderStatus;
+  notes: string | null;
+  created_at: string | null;
+  started_at: string | null;
+  completed_at: string | null;
+}
+
+export interface PartySession {
+  id: number;
+  name: string;
+  started_at: string;
+  menu_recipe_ids: number[] | null;
+  order_counts: Record<string, number>;
+}
+
+export interface PartyState {
+  active: boolean;
+  session: PartySession | null;
+  venmo_username: string | null;
+}
+
+export interface PartyMenuRecipe {
+  id: number;
+  name: string;
+  slug: string;
+  category: string;
+  glass_type: string | null;
+  image_url: string | null;
+  color_hex: string | null;
 }

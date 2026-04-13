@@ -4,7 +4,7 @@ import type { Recipe } from '../types';
 import { useApi } from '../hooks/useApi';
 import api from '../lib/api';
 
-const CATEGORIES = ['all', 'classic', 'modern', 'tiki', 'shot', 'mocktail', 'other'];
+const CATEGORIES = ['all', 'classic', 'modern', 'tiki', 'shot', 'mocktail'];
 
 export default function Recipes() {
   const [search, setSearch] = useState('');
@@ -15,7 +15,7 @@ export default function Recipes() {
   if (search) params.set('search', search);
   if (category !== 'all') params.set('category', category);
   if (favOnly) params.set('is_favorite', 'true');
-  params.set('limit', '100');
+  params.set('limit', '60');
 
   const { data, loading, error, refetch } = useApi<{ recipes: Recipe[]; total: number }>(
     `/api/recipes/?${params.toString()}`
@@ -23,38 +23,41 @@ export default function Recipes() {
 
   const recipes = data?.recipes || [];
 
-  const toggleFavorite = async (id: number) => {
+  const toggleFavorite = async (e: React.MouseEvent, id: number) => {
+    e.preventDefault();
+    e.stopPropagation();
     await api.post(`/api/recipes/${id}/favorite`);
     refetch();
   };
 
   return (
     <div>
-      <div className="flex items-center justify-between mb-6">
-        <div>
-          <h1 className="text-2xl font-bold text-slate-100">Recipes</h1>
-          <p className="text-sm text-slate-400">{data?.total || 0} recipes</p>
-        </div>
+      {/* Header */}
+      <div className="mb-10">
+        <h1 className="text-4xl text-[var(--text-primary)] mb-2">Recipes</h1>
+        <p className="text-[var(--text-muted)]">{data?.total || 0} cocktails in your collection</p>
       </div>
 
-      {/* Filters */}
-      <div className="flex flex-wrap gap-3 mb-4">
-        <input
-          type="text"
-          placeholder="Search recipes..."
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-          className="bg-slate-800 border border-slate-700 rounded-md px-3 py-1.5 text-sm text-slate-200 placeholder-slate-500 focus:border-amber-500 focus:outline-none w-64"
-        />
-        <div className="flex gap-1">
+      {/* Search + Filters */}
+      <div className="flex flex-wrap items-center gap-3 mb-8">
+        <div className="relative flex-1 max-w-sm">
+          <input
+            type="text"
+            placeholder="Search cocktails..."
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            className="w-full bg-[var(--bg-surface)] border border-[var(--border)] rounded-full px-5 py-2.5 text-sm text-[var(--text-primary)] placeholder-[var(--text-muted)] focus:border-[var(--gold-border)] focus:outline-none transition-colors"
+          />
+        </div>
+        <div className="flex gap-1.5">
           {CATEGORIES.map((cat) => (
             <button
               key={cat}
               onClick={() => setCategory(cat)}
-              className={`px-3 py-1.5 text-xs rounded-md border capitalize transition-colors ${
+              className={`px-4 py-2 text-xs rounded-full border transition-all duration-200 cursor-pointer capitalize ${
                 category === cat
-                  ? 'bg-amber-500/20 border-amber-500/50 text-amber-300'
-                  : 'bg-slate-800 border-slate-700 text-slate-400 hover:text-slate-200'
+                  ? 'bg-[var(--gold-dim)] border-[var(--gold-border)] text-[var(--gold)]'
+                  : 'border-[var(--border)] text-[var(--text-muted)] hover:text-[var(--text-secondary)] hover:border-[var(--border)]'
               }`}
             >
               {cat}
@@ -63,72 +66,81 @@ export default function Recipes() {
         </div>
         <button
           onClick={() => setFavOnly(!favOnly)}
-          className={`px-3 py-1.5 text-sm rounded-md border transition-colors ${
+          className={`px-4 py-2 text-xs rounded-full border transition-all duration-200 cursor-pointer ${
             favOnly
-              ? 'bg-amber-500/20 border-amber-500/50 text-amber-300'
-              : 'bg-slate-800 border-slate-700 text-slate-400 hover:text-slate-200'
+              ? 'bg-[var(--gold-dim)] border-[var(--gold-border)] text-[var(--gold)]'
+              : 'border-[var(--border)] text-[var(--text-muted)] hover:text-[var(--text-secondary)]'
           }`}
         >
           Favorites
         </button>
       </div>
 
-      {loading && <p className="text-slate-500 text-center py-12">Loading recipes...</p>}
-      {error && <p className="text-red-400 text-center py-12">{error}</p>}
+      {loading && <p className="text-[var(--text-muted)] text-center py-20">Loading...</p>}
+      {error && <p className="text-red-400 text-center py-20">{error}</p>}
 
       {!loading && recipes.length === 0 && (
-        <div className="text-center py-16">
-          <p className="text-slate-500 mb-2">No recipes found</p>
-          <p className="text-slate-600 text-sm">
-            Go to Settings to seed recipes from TheCocktailDB
-          </p>
+        <div className="text-center py-24">
+          <h2 className="text-2xl text-[var(--text-muted)] mb-3">No cocktails found</h2>
+          <Link to="/settings" className="text-[var(--gold)] hover:text-[var(--gold-hover)] text-sm transition-colors">
+            Import from TheCocktailDB
+          </Link>
         </div>
       )}
 
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3">
+      {/* Large editorial cards — 3 per row */}
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
         {recipes.map((recipe) => (
-          <div
+          <Link
             key={recipe.id}
-            className="bg-slate-800 rounded-lg border border-slate-700 hover:border-slate-600 transition-colors overflow-hidden"
+            to={`/recipes/${recipe.slug}`}
+            className="group relative rounded-2xl overflow-hidden cursor-pointer border border-[var(--border-subtle)] hover:border-[var(--gold-border)] transition-all duration-300"
+            style={{ aspectRatio: '3/4' }}
           >
-            {recipe.image_url && (
-              <Link to={`/recipes/${recipe.slug}`}>
-                <img
-                  src={recipe.image_url}
-                  alt={recipe.name}
-                  className="w-full h-40 object-cover"
-                  loading="lazy"
-                />
-              </Link>
+            {/* Full-bleed image */}
+            {recipe.image_url ? (
+              <img
+                src={recipe.image_url}
+                alt={recipe.name}
+                className="absolute inset-0 w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
+                loading="lazy"
+              />
+            ) : (
+              <div className="absolute inset-0 bg-[var(--bg-elevated)]" />
             )}
-            <div className="p-3">
-              <div className="flex items-start justify-between gap-2">
-                <Link to={`/recipes/${recipe.slug}`} className="min-w-0">
-                  <h3 className="text-sm font-semibold text-slate-200 hover:text-amber-400 transition-colors truncate">
-                    {recipe.name}
-                  </h3>
-                </Link>
-                <button
-                  onClick={() => toggleFavorite(recipe.id)}
-                  className={`shrink-0 text-lg leading-none ${recipe.is_favorite ? 'text-amber-400' : 'text-slate-600 hover:text-slate-400'}`}
-                  title={recipe.is_favorite ? 'Unfavorite' : 'Favorite'}
-                >
-                  {recipe.is_favorite ? '\u2605' : '\u2606'}
-                </button>
-              </div>
-              <div className="flex items-center gap-2 mt-1.5">
-                <span className="text-xs px-1.5 py-0.5 bg-slate-700/50 text-slate-400 rounded capitalize">
+
+            {/* Gradient overlay */}
+            <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/30 to-transparent" />
+
+            {/* Favorite star */}
+            <button
+              onClick={(e) => toggleFavorite(e, recipe.id)}
+              className={`absolute top-4 right-4 z-10 text-xl transition-all duration-200 cursor-pointer ${
+                recipe.is_favorite ? 'text-[var(--gold)] drop-shadow-lg' : 'text-white/40 hover:text-white/70'
+              }`}
+            >
+              {recipe.is_favorite ? '\u2605' : '\u2606'}
+            </button>
+
+            {/* Content overlay at bottom */}
+            <div className="absolute bottom-0 left-0 right-0 p-5 z-10">
+              <h3 className="text-xl font-medium text-white mb-2 tracking-tight"
+                style={{ fontFamily: "'Playfair Display', Georgia, serif" }}>
+                {recipe.name}
+              </h3>
+              <div className="flex items-center gap-3">
+                <span className="text-xs px-2.5 py-1 bg-white/10 backdrop-blur-sm text-white/70 rounded-full capitalize">
                   {recipe.category}
                 </span>
                 {recipe.glass_type && (
-                  <span className="text-xs text-slate-500">{recipe.glass_type}</span>
+                  <span className="text-xs text-white/40">{recipe.glass_type}</span>
                 )}
-                <span className="text-xs text-slate-600 ml-auto">
+                <span className="text-xs text-white/30 ml-auto">
                   {recipe.ingredient_count} ingredients
                 </span>
               </div>
             </div>
-          </div>
+          </Link>
         ))}
       </div>
     </div>

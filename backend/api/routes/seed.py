@@ -4,8 +4,12 @@ import logging
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from sqlalchemy import select
+from sqlalchemy.orm import selectinload
+
 from backend.database import get_session
-from backend.services.import_pipeline import import_from_cocktaildb
+from backend.models import Recipe
+from backend.services.import_pipeline import import_from_cocktaildb, infer_cocktail_color
 
 logger = logging.getLogger("home_bar.seed")
 
@@ -41,3 +45,34 @@ async def search_cocktaildb(
         "results": drinks,
         "count": len(drinks),
     }
+
+
+@router.post("/backfill-colors")
+async def backfill_colors(session: AsyncSession = Depends(get_session)) -> dict:
+    """Backfill color_hex for recipes that don't have one."""
+    result = await session.execute(
+        select(Recipe)
+        .options(selectinload(Recipe.ingredients))
+        .where(Recipe.color_hex.is_(None))
+    )
+    recipes = result.scalars().all()
+    updated = 0
+
+    # Load all ingredients for name lookup
+    from backend.models import Ingredient
+    all_ing_result = await session.execute(select(Ingredient))
+    ing_name_map = {i.id: i.name for i in all_ing_result.scalars().all()}
+
+    for recipe in recipes:
+        ings = [
+            {"name": ing_name_map.get(ri.ingredient_id, "")}
+            for ri in recipe.ingredients
+        ]
+        color = infer_cocktail_color(ings, recipe.category)
+        if color:
+            recipe.color_hex = color
+            updated += 1
+
+    await session.commit()
+    logger.info(f"Backfilled colors for {updated} recipes")
+    return {"status": "ok", "updated": updated}

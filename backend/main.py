@@ -12,8 +12,11 @@ from slowapi.errors import RateLimitExceeded
 from backend.api.routes.bottles import router as bottles_router
 from backend.api.routes.health import router as health_router
 from backend.api.routes.ingredients import router as ingredients_router
+from backend.api.routes.orders import router as orders_router
+from backend.api.routes.party import router as party_router
 from backend.api.routes.recipes import router as recipes_router
 from backend.api.routes.seed import router as seed_router
+from backend.api.routes.suggestions import router as suggestions_router
 from backend.config import FRONTEND_DIST, settings
 from backend.database import async_session, init_db
 import backend.models  # noqa: F401 — registers models with Base.metadata
@@ -80,19 +83,42 @@ app.include_router(ingredients_router)
 app.include_router(bottles_router)
 app.include_router(recipes_router)
 app.include_router(seed_router)
+app.include_router(suggestions_router)
+app.include_router(party_router)
+app.include_router(orders_router)
 
 # --- SPA fallback (must come last) ---
 if FRONTEND_DIST.exists():
-    app.mount(
-        "/assets",
-        StaticFiles(directory=str(FRONTEND_DIST / "assets")),
-        name="frontend-assets",
-    )
+    from starlette.middleware.base import BaseHTTPMiddleware
+    from starlette.responses import Response
 
-    @app.get("/{path:path}")
-    async def serve_frontend(path: str) -> FileResponse:
-        """Serve React SPA — all non-API routes fall through to index.html."""
-        file_path = FRONTEND_DIST / path
-        if file_path.exists() and file_path.is_file():
-            return FileResponse(str(file_path))
-        return FileResponse(str(FRONTEND_DIST / "index.html"))
+    _INDEX_HTML = (FRONTEND_DIST / "index.html").read_bytes()
+
+    class _SPAMiddleware(BaseHTTPMiddleware):
+        """Serve React SPA for non-API routes that don't match a static file."""
+
+        async def dispatch(self, request, call_next):
+            response = await call_next(request)
+            path = request.url.path
+            # If the response is 404 and it's NOT an API/health route,
+            # serve the SPA index.html for client-side routing
+            if (
+                response.status_code == 404
+                and not path.startswith("/api")
+                and path != "/health"
+            ):
+                return Response(
+                    content=_INDEX_HTML,
+                    media_type="text/html",
+                    status_code=200,
+                )
+            return response
+
+    app.add_middleware(_SPAMiddleware)
+
+    # Serve static files (assets, favicon, etc.)
+    app.mount(
+        "/",
+        StaticFiles(directory=str(FRONTEND_DIST)),
+        name="frontend",
+    )

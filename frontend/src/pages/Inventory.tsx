@@ -31,72 +31,69 @@ export default function Inventory() {
 
   return (
     <div>
-      <div className="flex items-center justify-between mb-6">
+      <div className="flex items-end justify-between mb-10">
         <div>
-          <h1 className="text-2xl font-bold text-slate-100">Inventory</h1>
-          <p className="text-sm text-slate-400">
+          <h1 className="text-4xl text-[var(--text-primary)] mb-2">My Bar</h1>
+          <p className="text-[var(--text-muted)]">
             {bottles.length} bottle{bottles.length !== 1 ? 's' : ''}
-            {lowCount > 0 && <span className="text-red-400 ml-2">({lowCount} low stock)</span>}
+            {lowCount > 0 && <span className="text-red-400 ml-2">&middot; {lowCount} running low</span>}
           </p>
         </div>
         <button
           onClick={() => setShowAdd(true)}
-          className="px-4 py-2 bg-amber-600 hover:bg-amber-500 text-white text-sm font-medium rounded-lg transition-colors"
+          className="px-6 py-3 bg-[var(--gold-dim)] border border-[var(--gold-border)] text-[var(--gold)] hover:bg-[var(--gold)] hover:text-black text-sm font-medium rounded-full transition-all duration-300 cursor-pointer"
         >
           + Add Bottle
         </button>
       </div>
 
       {/* Filters */}
-      <div className="flex flex-wrap gap-3 mb-4">
+      <div className="flex flex-wrap items-center gap-3 mb-8">
         <input
           type="text"
           placeholder="Search bottles..."
           value={search}
           onChange={(e) => setSearch(e.target.value)}
-          className="bg-slate-800 border border-slate-700 rounded-md px-3 py-1.5 text-sm text-slate-200 placeholder-slate-500 focus:border-amber-500 focus:outline-none w-64"
+          className="bg-[var(--bg-surface)] border border-[var(--border)] rounded-full px-5 py-2.5 text-sm text-[var(--text-primary)] placeholder-[var(--text-muted)] focus:border-[var(--gold-border)] focus:outline-none transition-colors w-64"
         />
         <select
           value={sortBy}
           onChange={(e) => setSortBy(e.target.value as SortKey)}
-          className="bg-slate-800 border border-slate-700 rounded-md px-3 py-1.5 text-sm text-slate-200 focus:border-amber-500 focus:outline-none"
+          className="bg-[var(--bg-surface)] border border-[var(--border)] rounded-full px-4 py-2.5 text-sm text-[var(--text-muted)] focus:border-[var(--gold-border)] focus:outline-none cursor-pointer"
         >
           <option value="name">Sort: Name</option>
-          <option value="current_amount_pct">Sort: Stock Level</option>
+          <option value="current_amount_pct">Sort: Stock</option>
           <option value="ingredient_name">Sort: Type</option>
         </select>
         <button
           onClick={() => setShowLowOnly(!showLowOnly)}
-          className={`px-3 py-1.5 text-sm rounded-md border transition-colors ${
+          className={`px-4 py-2.5 text-xs rounded-full border transition-all duration-200 cursor-pointer ${
             showLowOnly
-              ? 'bg-red-500/20 border-red-500/50 text-red-300'
-              : 'bg-slate-800 border-slate-700 text-slate-400 hover:text-slate-200'
+              ? 'bg-[var(--danger-dim)] border-red-500/30 text-red-400'
+              : 'border-[var(--border)] text-[var(--text-muted)] hover:text-[var(--text-secondary)]'
           }`}
         >
-          Low Stock Only
+          Low Stock
         </button>
       </div>
 
-      {loading && <p className="text-slate-500 text-center py-12">Loading inventory...</p>}
-      {error && <p className="text-red-400 text-center py-12">{error}</p>}
+      {loading && <p className="text-[var(--text-muted)] text-center py-20">Loading...</p>}
+      {error && <p className="text-red-400 text-center py-20">{error}</p>}
 
       {!loading && filtered.length === 0 && (
-        <div className="text-center py-16">
-          <p className="text-slate-500 mb-2">
-            {bottles.length === 0 ? 'No bottles yet' : 'No bottles match your filters'}
-          </p>
+        <div className="text-center py-24">
+          <h2 className="text-2xl text-[var(--text-muted)] mb-3">
+            {bottles.length === 0 ? 'Your bar is empty' : 'No bottles match'}
+          </h2>
           {bottles.length === 0 && (
-            <button
-              onClick={() => setShowAdd(true)}
-              className="text-amber-400 hover:text-amber-300 text-sm"
-            >
+            <button onClick={() => setShowAdd(true)} className="text-[var(--gold)] hover:text-[var(--gold-hover)] text-sm cursor-pointer transition-colors">
               Add your first bottle
             </button>
           )}
         </div>
       )}
 
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
         {filtered.map((bottle) => (
           <BottleCard key={bottle.id} bottle={bottle} onUpdate={refetch} />
         ))}
