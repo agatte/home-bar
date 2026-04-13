@@ -68,6 +68,7 @@ export default function GuestMenu() {
   const partyName = partyState?.session?.name || 'Tonight\'s Menu';
   const venmoUsername = partyState?.venmo_username;
   const isActive = partyState?.active;
+  const lastCall = (partyState as any)?.last_call;
 
   if (loading) {
     return (
@@ -100,6 +101,16 @@ export default function GuestMenu() {
       </header>
 
       <div className="max-w-lg mx-auto px-5 py-6">
+
+        {/* LAST CALL BANNER */}
+        {lastCall && (
+          <div className="mb-6 p-4 rounded-2xl text-center" style={{ background: '#fef3cd', border: '1px solid #f0d060', color: '#856404' }}>
+            <p className="text-lg font-medium" style={{ fontFamily: "'Playfair Display', Georgia, serif" }}>
+              Last Call
+            </p>
+            <p className="text-sm mt-1">The bar is winding down — get your last order in!</p>
+          </div>
+        )}
 
         {/* BROWSE PHASE */}
         {phase === 'browse' && (

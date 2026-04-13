@@ -1,0 +1,148 @@
+"""Home Hub integration — controls Hue lights and Sonos via Home Hub REST API."""
+import asyncio
+import colorsys
+import logging
+from typing import Optional
+
+import httpx
+
+from backend.config import settings
+
+logger = logging.getLogger("home_bar.home_hub")
+
+
+def hex_to_hue_state(hex_color: str, brightness: int = 180) -> dict:
+    """Convert a hex color to Hue API light state.
+
+    Hue uses: hue (0-65535), sat (0-254), bri (1-254).
+    """
+    hex_color = hex_color.lstrip("#")
+    r, g, b = int(hex_color[0:2], 16), int(hex_color[2:4], 16), int(hex_color[4:6], 16)
+    h, s, v = colorsys.rgb_to_hsv(r / 255, g / 255, b / 255)
+    return {
+        "on": True,
+        "bri": min(254, max(1, brightness)),
+        "hue": int(h * 65535),
+        "sat": int(s * 254),
+        "transitiontime": 20,  # 2 second fade
+    }
+
+
+async def _post(path: str, json: dict | None = None) -> bool:
+    """Fire-and-forget POST to Home Hub. Returns True on success."""
+    url = settings.HOME_HUB_URL
+    if not url:
+        return False
+    try:
+        async with httpx.AsyncClient(timeout=5.0) as client:
+            resp = await client.post(f"{url}{path}", json=json)
+            resp.raise_for_status()
+            return True
+    except Exception as e:
+        logger.warning("Home Hub POST %s failed: %s", path, e)
+        return False
+
+
+async def _put(path: str, json: dict | None = None) -> bool:
+    """Fire-and-forget PUT to Home Hub."""
+    url = settings.HOME_HUB_URL
+    if not url:
+        return False
+    try:
+        async with httpx.AsyncClient(timeout=5.0) as client:
+            resp = await client.put(f"{url}{path}", json=json)
+            resp.raise_for_status()
+            return True
+    except Exception as e:
+        logger.warning("Home Hub PUT %s failed: %s", path, e)
+        return False
+
+
+async def set_cocktail_lights(hex_color: str, brightness: int = 180) -> bool:
+    """Set all Hue lights to a cocktail's color."""
+    if not hex_color or not settings.HOME_HUB_URL:
+        return False
+    state = hex_to_hue_state(hex_color, brightness)
+    logger.info("Setting lights to %s (hue=%d, sat=%d)", hex_color, state["hue"], state["sat"])
+    return await _post("/api/lights/all", state)
+
+
+async def play_playlist(title: str, volume: int = 35) -> bool:
+    """Play a Sonos favorite/playlist by name and set volume."""
+    if not settings.HOME_HUB_URL:
+        return False
+    logger.info("Playing playlist: %s at volume %d", title, volume)
+    played = await _post(f"/api/sonos/favorites/{title}/play")
+    if volume:
+        await _post("/api/sonos/volume", {"volume": volume})
+    return played
+
+
+async def set_volume(volume: int) -> bool:
+    """Set Sonos volume."""
+    return await _post("/api/sonos/volume", {"volume": volume})
+
+
+async def dim_lights(brightness: int, transition: int = 20) -> bool:
+    """Dim all lights to a specific brightness with transition."""
+    return await _post("/api/lights/all", {
+        "on": brightness > 0,
+        "bri": max(1, min(254, brightness)),
+        "transitiontime": transition,
+    })
+
+
+async def trigger_mode(mode: str) -> bool:
+    """Set Home Hub automation mode (e.g., 'social')."""
+    return await _post("/api/automation/override", {"mode": mode})
+
+
+async def activate_scene(scene_name: str) -> bool:
+    """Activate a Hue scene by name."""
+    return await _post(f"/api/scenes/{scene_name}/activate")
+
+
+async def run_last_call(duration_minutes: int = 15) -> None:
+    """Gradually dim lights and lower volume over the specified duration.
+
+    Runs as a background task — called via asyncio.create_task().
+    """
+    if not settings.HOME_HUB_URL:
+        logger.warning("Last call skipped — HOME_HUB_URL not configured")
+        return
+
+    steps = 15
+    step_duration = (duration_minutes * 60) / steps
+    start_brightness = 180
+    start_volume = 35
+
+    logger.info("Last call started — %d minute fade", duration_minutes)
+
+    for step in range(steps):
+        progress = (step + 1) / steps
+
+        # Fade lights (warm up color temperature as we dim)
+        new_bri = int(start_brightness * (1 - progress))
+        await _post("/api/lights/all", {
+            "on": True,
+            "bri": max(1, new_bri),
+            "ct": int(350 + progress * 150),  # Warm up from 350 to 500 mirek
+            "transitiontime": 50,  # 5 second transition per step
+        })
+
+        # Fade volume
+        new_vol = int(start_volume * (1 - progress))
+        await set_volume(max(0, new_vol))
+
+        await asyncio.sleep(step_duration)
+
+    # Final: lights very dim and warm
+    await _post("/api/lights/all", {
+        "on": True,
+        "bri": 10,
+        "ct": 500,  # Very warm
+        "transitiontime": 30,
+    })
+    await set_volume(0)
+
+    logger.info("Last call complete — lights dimmed, volume off")

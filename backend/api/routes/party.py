@@ -1,11 +1,13 @@
 """Party mode endpoints."""
+import asyncio
+
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from backend.api.schemas.party import PartyActivate, VenmoUpdate
 from backend.database import get_session
 from backend.models import AppSetting
-from backend.services import party_service
+from backend.services import home_hub_service, party_service
 
 router = APIRouter(prefix="/api/party", tags=["party"])
 
@@ -80,3 +82,47 @@ async def update_venmo(
         ))
     await session.commit()
     return {"status": "ok", "username": body.username.strip()}
+
+
+@router.post("/last-call")
+async def last_call(session: AsyncSession = Depends(get_session)) -> dict:
+    """Trigger Last Call — gradually dims lights and lowers music over 15 minutes."""
+    current = await party_service.get_current(session)
+    if not current or not current.get("active"):
+        raise HTTPException(status_code=400, detail="No active party")
+
+    # Set the last_call flag so the guest menu shows the banner
+    from sqlalchemy import select
+    result = await session.execute(
+        select(AppSetting).where(AppSetting.key == "last_call")
+    )
+    existing = result.scalars().first()
+    if existing:
+        existing.value = {"active": True}
+    else:
+        session.add(AppSetting(key="last_call", value={"active": True}))
+    await session.commit()
+
+    # Start the fade as a background task
+    asyncio.create_task(_last_call_sequence(session))
+
+    return {"status": "ok", "message": "Last call started — 15 minute fade"}
+
+
+async def _last_call_sequence(session: AsyncSession) -> None:
+    """Background task: fade lights/music over 15 min, then deactivate party."""
+    await home_hub_service.run_last_call(duration_minutes=15)
+
+    # Clear last_call flag and deactivate party
+    from backend.database import async_session
+    async with async_session() as s:
+        await party_service.deactivate(s)
+        # Clear last_call flag
+        from sqlalchemy import select
+        result = await s.execute(
+            select(AppSetting).where(AppSetting.key == "last_call")
+        )
+        existing = result.scalars().first()
+        if existing:
+            existing.value = {"active": False}
+            await s.commit()

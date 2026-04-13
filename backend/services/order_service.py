@@ -1,4 +1,5 @@
 """Order queue management — state machine and stock deduction."""
+import asyncio
 import logging
 from datetime import datetime, timezone
 from typing import Optional
@@ -8,6 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
 from backend.models import Bottle, Ingredient, Order, Recipe, RecipeIngredient
+from backend.services import home_hub_service
 
 logger = logging.getLogger("home_bar.orders")
 
@@ -77,9 +79,16 @@ async def update_status(
     await session.commit()
     await session.refresh(order)
 
-    # Get recipe name
-    r = await session.execute(select(Recipe.name).where(Recipe.id == order.recipe_id))
-    recipe_name = r.scalar() or "Unknown"
+    # Get recipe info
+    r = await session.execute(select(Recipe).where(Recipe.id == order.recipe_id))
+    recipe = r.scalars().first()
+    recipe_name = recipe.name if recipe else "Unknown"
+
+    # Cocktail color lighting — set Hue lights when making starts
+    if new_status == "making" and recipe and recipe.color_hex:
+        asyncio.create_task(
+            home_hub_service.set_cocktail_lights(recipe.color_hex)
+        )
 
     logger.info(f"Order #{order.id} -> {new_status}")
     return _order_dict(order, recipe_name)

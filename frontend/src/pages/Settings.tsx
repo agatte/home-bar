@@ -132,13 +132,22 @@ export default function Settings() {
               </div>
             </div>
 
-            <button
-              onClick={handleDeactivate}
-              className="w-full py-3 rounded-xl text-sm font-medium cursor-pointer transition-all border"
-              style={{ borderColor: '#ef444440', color: '#ef4444', background: 'rgba(239,68,68,0.05)' }}
-            >
-              End Party
-            </button>
+            <div className="flex gap-3">
+              <button
+                onClick={async () => { await api.post('/api/party/last-call'); party.refetch(); }}
+                className="flex-1 py-3 rounded-xl text-sm font-medium cursor-pointer transition-all border"
+                style={{ borderColor: 'var(--gold-border)', color: 'var(--gold)', background: 'var(--gold-dim)' }}
+              >
+                Last Call (15 min fade)
+              </button>
+              <button
+                onClick={handleDeactivate}
+                className="flex-1 py-3 rounded-xl text-sm font-medium cursor-pointer transition-all border"
+                style={{ borderColor: '#ef444440', color: '#ef4444', background: 'rgba(239,68,68,0.05)' }}
+              >
+                End Party
+              </button>
+            </div>
           </div>
         ) : (
           <div>

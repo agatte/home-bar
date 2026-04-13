@@ -1,4 +1,5 @@
 """Party mode session management."""
+import asyncio
 import logging
 from collections import Counter
 from datetime import datetime, timezone
@@ -35,11 +36,14 @@ async def get_current(session: AsyncSession) -> Optional[dict]:
     # Get order counts
     order_counts = await _get_order_counts(session, session_id)
 
-    # Get venmo username
+    # Get venmo username and last_call state
     venmo = await _get_setting(session, "venmo_username")
+    last_call = await _get_setting_raw(session, "last_call")
+    last_call_active = last_call.get("active", False) if last_call else False
 
     return {
         "active": True,
+        "last_call": last_call_active,
         "session": {
             "id": party.id,
             "name": party.name,
@@ -77,6 +81,11 @@ async def activate(
 
     await session.commit()
     logger.info(f"Party mode activated: session {party.id} ({party.name})")
+
+    # Trigger Home Hub integration — play party playlist
+    from backend.services import home_hub_service
+    asyncio.create_task(home_hub_service.play_playlist("Cocktail Hour", volume=35))
+    asyncio.create_task(home_hub_service.trigger_mode("social"))
 
     return await get_current(session)
 
@@ -216,6 +225,17 @@ async def _get_order_counts(session: AsyncSession, session_id: int) -> dict:
         "delivered": counts.get("delivered", 0),
         "cancelled": counts.get("cancelled", 0),
     }
+
+
+async def _get_setting_raw(session: AsyncSession, key: str) -> Optional[dict]:
+    """Get raw dict value from app_settings."""
+    result = await session.execute(
+        select(AppSetting).where(AppSetting.key == key)
+    )
+    setting = result.scalars().first()
+    if setting and isinstance(setting.value, dict):
+        return setting.value
+    return None
 
 
 async def _get_setting(session: AsyncSession, key: str) -> Optional[str]:
