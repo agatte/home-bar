@@ -12,7 +12,7 @@ function useLocalIp() {
 
 export default function Settings() {
   const party = usePartyMode();
-  const { data: recipesData } = useApi<{ recipes: Recipe[]; total: number }>('/api/recipes/?limit=500');
+  const { data: recipesData } = useApi<{ recipes: Recipe[]; total: number }>('/api/recipes/?limit=200');
   const allRecipes = recipesData?.recipes || [];
 
   const [importing, setImporting] = useState(false);

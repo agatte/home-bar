@@ -27,13 +27,13 @@ export default function Layout() {
       {/* Nav bar */}
       <header className="sticky top-0 z-50 border-b border-[var(--border-subtle)]"
         style={{ background: 'rgba(10, 10, 10, 0.8)', backdropFilter: 'blur(24px)', WebkitBackdropFilter: 'blur(24px)' }}>
-        <div className="max-w-6xl mx-auto px-6 flex items-center justify-between h-16">
+        <div className="max-w-6xl mx-auto px-4 sm:px-6 flex items-center justify-between h-14 sm:h-16">
           <NavLink to="/" className="flex items-center gap-3 group cursor-pointer">
             <div className="w-8 h-8 rounded-full border border-[var(--gold-border)] flex items-center justify-center"
               style={{ background: 'var(--gold-dim)' }}>
               <span className="text-[var(--gold)] text-xs font-bold" style={{ fontFamily: "'Playfair Display', serif" }}>HB</span>
             </div>
-            <span className="text-lg font-medium tracking-tight text-gold-gradient"
+            <span className="hidden sm:inline text-lg font-medium tracking-tight text-gold-gradient whitespace-nowrap"
               style={{ fontFamily: "'Playfair Display', Georgia, serif" }}>
               Home Bar
             </span>
@@ -52,7 +52,7 @@ export default function Layout() {
                 key={to}
                 to={to}
                 className={({ isActive }) =>
-                  `relative px-4 py-2 rounded-full text-[13px] font-medium tracking-wide transition-all duration-300 cursor-pointer ${
+                  `relative px-2.5 sm:px-4 py-2 rounded-full text-[12px] sm:text-[13px] font-medium tracking-wide transition-all duration-300 cursor-pointer ${
                     isActive
                       ? 'text-[var(--gold)] bg-[var(--gold-dim)] border border-[var(--gold-border)]'
                       : 'text-[var(--text-muted)] hover:text-[var(--text-secondary)] border border-transparent'
