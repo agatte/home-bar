@@ -189,8 +189,44 @@ F:/home-bar/
       hooks/                       # useApi, usePartyMode, usePolling
       types/                       # TypeScript interfaces
       lib/                         # API client
+  tests/                           # 178 tests (pytest + pytest-asyncio)
   docs/
     PROJECT_SPEC.md                # This file
+```
+
+## Testing
+
+**178 tests across 14 files — all passing, ~10s runtime.**
+
+| Layer | Files | Tests | Key Coverage |
+|-------|-------|-------|-------------|
+| Unit — services | 7 | 128 | suggestion_engine 80%, order_service 89%, inventory 100%, party 96% |
+| API integration | 7 | 50 | All endpoint groups: CRUD, state transitions, validation errors |
+
+**Stack:** pytest + pytest-asyncio, in-memory SQLite per test, httpx AsyncClient for API tests.
+
+**Run:** `python -m pytest tests/ -v` or with coverage: `python -m pytest tests/ --cov=backend`
+
+```
+tests/
+  conftest.py                      # Async engine, session, 6 data factory fixtures
+  unit/
+    test_import_pipeline.py        # normalize_measurement, infer_cocktail_color
+    test_order_service.py          # State machine (10 transitions), stock deduction
+    test_suggestion_engine.py      # Inventory set, tolerance, substitutions, shopping list
+    test_inventory_service.py      # Stock clamping, low stock, descendant matching
+    test_party_service.py          # Session lifecycle, stats, menu filtering
+    test_barcode_service.py        # Volume/product parsing
+    test_home_hub_service.py       # hex_to_hue_state, mocked HTTP
+  api/
+    conftest.py                    # httpx AsyncClient with DB override
+    test_health_api.py             # /health, /api/status
+    test_ingredients_api.py        # CRUD + tree + search
+    test_bottles_api.py            # CRUD + stock adjust + low stock
+    test_recipes_api.py            # CRUD + slug + favorite + scale + search
+    test_orders_api.py             # Create, transitions, complete, cancel
+    test_suggestions_api.py        # Suggestions, random, shopping list
+    test_party_api.py              # Activate, deactivate, history, menu
 ```
 
 ## Non-Goals
