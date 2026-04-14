@@ -120,6 +120,38 @@ async def get_substitutions(
     return output
 
 
+async def get_spirit_families(session: AsyncSession) -> list[dict]:
+    """Return second-level children of the 'Spirits' root ingredient.
+
+    These are the broad spirit families: Whiskey, Vodka, Gin, Rum, etc.
+    Fetched dynamically from the ingredient hierarchy.
+    """
+    all_ingredients = await get_all(session)
+    by_parent: dict[Optional[int], list[Ingredient]] = {}
+    id_to_ing: dict[int, Ingredient] = {}
+    for ing in all_ingredients:
+        by_parent.setdefault(ing.parent_id, []).append(ing)
+        id_to_ing[ing.id] = ing
+
+    # Find the "Spirits" root node
+    roots = by_parent.get(None, [])
+    spirits_root = None
+    for root in roots:
+        if root.name.lower() in ("spirits", "spirit"):
+            spirits_root = root
+            break
+
+    if not spirits_root:
+        return []
+
+    # Return its direct children (Whiskey, Vodka, Gin, etc.)
+    children = by_parent.get(spirits_root.id, [])
+    return [
+        {"id": c.id, "name": c.name}
+        for c in sorted(children, key=lambda c: c.name)
+    ]
+
+
 async def find_or_create(
     session: AsyncSession,
     name: str,

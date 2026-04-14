@@ -59,6 +59,11 @@ export interface Recipe {
   updated_at: string | null;
 }
 
+export interface SpiritFamily {
+  id: number;
+  name: string;
+}
+
 export interface MissingIngredient {
   ingredient_id: number;
   ingredient_name: string;

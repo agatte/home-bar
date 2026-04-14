@@ -119,6 +119,81 @@ async def build_substitution_map(
     return sub_map
 
 
+async def get_makeable_recipe_ids(
+    session: AsyncSession,
+    max_missing: int = 0,
+) -> set[int]:
+    """Return IDs of recipes makeable with current inventory.
+
+    Lightweight version of get_suggestions() — skips detailed breakdown,
+    just counts missing ingredients and returns qualifying recipe IDs.
+    """
+    inventory_set = await build_inventory_ingredient_set(session)
+    sub_map = await build_substitution_map(session)
+    all_ings = await _load_all_ingredients(session)
+
+    result = await session.execute(
+        select(Recipe).options(selectinload(Recipe.ingredients))
+    )
+    recipes = result.scalars().all()
+
+    makeable_ids: set[int] = set()
+
+    for recipe in recipes:
+        required = [
+            ri for ri in recipe.ingredients
+            if not ri.is_optional and not ri.is_garnish
+        ]
+        if not required:
+            continue
+
+        truly_missing = 0
+        for ri in required:
+            if truly_missing > max_missing:
+                break  # Early exit — already over threshold
+
+            ing_id = ri.ingredient_id
+
+            # Direct match
+            if ing_id in inventory_set:
+                continue
+
+            # Ancestor match
+            ancestor_match = False
+            current = all_ings.get(ing_id)
+            while current and current.parent_id:
+                if current.parent_id in inventory_set:
+                    ancestor_match = True
+                    break
+                current = all_ings.get(current.parent_id)
+            if ancestor_match:
+                continue
+
+            # Substitution match
+            has_sub = False
+            for sub_entry in sub_map.get(ing_id, []):
+                sub_id = sub_entry["substitute_id"]
+                if sub_id in inventory_set:
+                    has_sub = True
+                    break
+                sub_current = all_ings.get(sub_id)
+                while sub_current and sub_current.parent_id:
+                    if sub_current.parent_id in inventory_set:
+                        has_sub = True
+                        break
+                    sub_current = all_ings.get(sub_current.parent_id)
+                if has_sub:
+                    break
+
+            if not has_sub:
+                truly_missing += 1
+
+        if truly_missing <= max_missing:
+            makeable_ids.add(recipe.id)
+
+    return makeable_ids
+
+
 async def get_suggestions(
     session: AsyncSession,
     max_missing: int = 0,

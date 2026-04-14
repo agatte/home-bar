@@ -10,6 +10,8 @@ from backend.database import get_session
 from backend.models import Ingredient, Recipe, RecipeIngredient
 from backend.services import ingredient_service, suggestion_engine
 
+VALID_SORT_OPTIONS = {"name", "newest", "most_made", "fewest_ingredients"}
+
 router = APIRouter(prefix="/api/recipes", tags=["recipes"])
 
 
@@ -81,13 +83,32 @@ async def list_recipes(
     category: str | None = Query(None),
     is_favorite: bool | None = Query(None),
     source: str | None = Query(None),
+    spirit: str | None = Query(None),
+    glass_type: str | None = Query(None),
+    makeable: bool | None = Query(None),
+    max_missing: int = Query(0, ge=0, le=3),
+    sort_by: str = Query("name"),
     limit: int = Query(50, ge=1, le=200),
     offset: int = Query(0, ge=0),
     session: AsyncSession = Depends(get_session),
 ) -> dict:
     """List recipes with optional filters."""
-    query = select(Recipe)
+    # Ingredient count subquery (fixes N+1)
+    ing_count_sq = (
+        select(
+            RecipeIngredient.recipe_id,
+            func.count().label("ing_count"),
+        )
+        .group_by(RecipeIngredient.recipe_id)
+        .subquery()
+    )
 
+    query = (
+        select(Recipe, func.coalesce(ing_count_sq.c.ing_count, 0).label("ing_count"))
+        .outerjoin(ing_count_sq, Recipe.id == ing_count_sq.c.recipe_id)
+    )
+
+    # Standard filters
     if search:
         query = query.where(func.lower(Recipe.name).contains(search.lower()))
     if category:
@@ -96,31 +117,92 @@ async def list_recipes(
         query = query.where(Recipe.is_favorite == is_favorite)
     if source:
         query = query.where(Recipe.source == source)
+    if glass_type:
+        query = query.where(Recipe.glass_type == glass_type)
 
-    # Count
+    # Makeable filter — uses suggestion engine
+    if makeable:
+        makeable_ids = await suggestion_engine.get_makeable_recipe_ids(
+            session, max_missing
+        )
+        if not makeable_ids:
+            return {"recipes": [], "total": 0, "limit": limit, "offset": offset}
+        query = query.where(Recipe.id.in_(makeable_ids))
+
+    # Spirit filter — find recipes containing an ingredient in the spirit family
+    if spirit:
+        # Find the spirit family ingredient by name
+        spirit_result = await session.execute(
+            select(Ingredient).where(func.lower(Ingredient.name) == spirit.lower())
+        )
+        spirit_ing = spirit_result.scalars().first()
+        if spirit_ing:
+            family_ids = await ingredient_service.get_children_ids(
+                session, spirit_ing.id
+            )
+            # Subquery: recipe IDs that contain an ingredient in this family
+            spirit_recipe_sq = (
+                select(RecipeIngredient.recipe_id)
+                .where(RecipeIngredient.ingredient_id.in_(family_ids))
+                .distinct()
+                .subquery()
+            )
+            query = query.where(Recipe.id.in_(select(spirit_recipe_sq)))
+
+    # Count (before pagination)
     count_query = select(func.count()).select_from(query.subquery())
     count_result = await session.execute(count_query)
     total = count_result.scalar() or 0
 
-    # Paginate
-    query = query.order_by(Recipe.name).offset(offset).limit(limit)
-    result = await session.execute(query)
-    recipes = result.scalars().all()
+    # Sort
+    if sort_by == "newest":
+        query = query.order_by(Recipe.created_at.desc())
+    elif sort_by == "most_made":
+        query = query.order_by(Recipe.times_made.desc(), Recipe.name.asc())
+    elif sort_by == "fewest_ingredients":
+        query = query.order_by(func.coalesce(ing_count_sq.c.ing_count, 0).asc(), Recipe.name.asc())
+    else:
+        query = query.order_by(Recipe.name.asc())
 
-    # Get ingredient counts
+    # Paginate
+    query = query.offset(offset).limit(limit)
+    result = await session.execute(query)
+    rows = result.all()
+
     recipe_list = []
-    for recipe in recipes:
-        ing_count_result = await session.execute(
-            select(func.count())
-            .where(RecipeIngredient.recipe_id == recipe.id)
-        )
-        count = ing_count_result.scalar() or 0
+    for row in rows:
+        recipe = row[0]
+        count = row[1]
         d = _recipe_dict(recipe, ingredients=None)
         d["ingredient_count"] = count
         d.pop("ingredients")
         recipe_list.append(d)
 
     return {"recipes": recipe_list, "total": total, "limit": limit, "offset": offset}
+
+
+@router.get("/glass-types")
+async def list_glass_types(
+    session: AsyncSession = Depends(get_session),
+) -> dict:
+    """Return distinct glass types across all recipes."""
+    result = await session.execute(
+        select(Recipe.glass_type)
+        .where(Recipe.glass_type.isnot(None))
+        .where(Recipe.glass_type != "")
+        .distinct()
+        .order_by(Recipe.glass_type)
+    )
+    return {"glass_types": [row[0] for row in result.all()]}
+
+
+@router.get("/spirit-families")
+async def list_spirit_families(
+    session: AsyncSession = Depends(get_session),
+) -> dict:
+    """Return spirit family categories (Whiskey, Vodka, Gin, etc.)."""
+    families = await ingredient_service.get_spirit_families(session)
+    return {"spirit_families": families}
 
 
 @router.post("/", status_code=201)
