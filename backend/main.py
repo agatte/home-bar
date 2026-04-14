@@ -68,6 +68,7 @@ _CORS_ORIGINS = [
     "http://localhost:5173",  # Vite dev server
     f"http://{settings.LOCAL_IP}:8001",
     f"http://{settings.LOCAL_IP}:5173",
+    f"http://{settings.LOCAL_IP}:8000",  # Home Hub — iframe embedding
 ]
 app.add_middleware(
     CORSMiddleware,
