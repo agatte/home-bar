@@ -39,8 +39,18 @@ export default function AddBottleModal({ open, onClose, onCreated }: AddBottleMo
     autoMatchRef.current = setTimeout(() => {
       const match = findBestMatch(name, ingredients);
       if (match) {
-        setIngredientId(match.id);
-        setIngredientName(match.name);
+        const hasChildren = ingredients.some((i) => i.parent_id === match.id);
+        if (hasChildren) {
+          // Parent with subtypes (e.g., "Rum" has Light Rum, Dark Rum, etc.)
+          // Show it but auto-open dropdown filtered to subtypes
+          setIngredientId(match.id);
+          setIngredientName(match.name);
+          setShowIngDropdown(true);
+          setIngOverride('');
+        } else {
+          setIngredientId(match.id);
+          setIngredientName(match.name);
+        }
       }
     }, 300);
   }, [name, ingredients, ingOverride]);
@@ -87,8 +97,13 @@ export default function AddBottleModal({ open, onClose, onCreated }: AddBottleMo
   };
 
   const ingSearchText = ingOverride || '';
+  const parentChildren = showIngDropdown && !ingSearchText && ingredientId
+    ? ingredients.filter((i) => i.parent_id === ingredientId)
+    : [];
   const filteredIngs = showIngDropdown && ingSearchText
     ? ingredients.filter((i) => i.name.toLowerCase().includes(ingSearchText.toLowerCase()))
+    : showIngDropdown && parentChildren.length > 0
+    ? parentChildren
     : showIngDropdown
     ? ingredients.filter((i) => !i.parent_id || i.category !== 'other').slice(0, 30)
     : [];
@@ -181,13 +196,17 @@ export default function AddBottleModal({ open, onClose, onCreated }: AddBottleMo
               <div className="flex items-center gap-2 mt-1.5">
                 <span className="text-xs text-slate-500">Type:</span>
                 <span className="text-xs text-[var(--accent)] font-medium">{ingredientName}</span>
-                <button
-                  type="button"
-                  onClick={() => setShowIngDropdown(!showIngDropdown)}
-                  className="text-xs text-[var(--text-muted)] hover:text-[var(--text-secondary)] underline underline-offset-2 cursor-pointer"
-                >
-                  change
-                </button>
+                {showIngDropdown && parentChildren.length > 0 ? (
+                  <span className="text-xs text-slate-500">— pick a specific type below</span>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => setShowIngDropdown(!showIngDropdown)}
+                    className="text-xs text-[var(--text-muted)] hover:text-[var(--text-secondary)] underline underline-offset-2 cursor-pointer"
+                  >
+                    change
+                  </button>
+                )}
               </div>
             )}
             {!ingredientId && name.trim() && (
