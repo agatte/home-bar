@@ -69,15 +69,20 @@ export default function AddBottleModal({ open, onClose, onCreated }: AddBottleMo
     );
     if (startsWith) return startsWith;
 
-    // 3. Any word in the bottle name matches an ingredient
-    const words = q.split(/\s+/);
-    for (const word of words) {
-      if (word.length < 3) continue;
-      const wordMatch = ings.find(
-        (i) => i.name.toLowerCase() === word ||
-               i.name.toLowerCase().includes(word)
-      );
-      if (wordMatch) return wordMatch;
+    // 3. Score ingredients by how many query words they match — prefer most matches
+    const words = q.split(/\s+/).filter((w) => w.length >= 3);
+    if (words.length > 0) {
+      const scored = ings
+        .map((i) => {
+          const iName = i.name.toLowerCase();
+          const matchCount = words.filter((w) => iName.includes(w)).length;
+          return { ing: i, matchCount };
+        })
+        .filter((s) => s.matchCount > 0);
+      if (scored.length > 0) {
+        scored.sort((a, b) => b.matchCount - a.matchCount || a.ing.name.length - b.ing.name.length);
+        return scored[0].ing;
+      }
     }
 
     // 4. Ingredient name appears anywhere in the query
@@ -87,6 +92,13 @@ export default function AddBottleModal({ open, onClose, onCreated }: AddBottleMo
     if (containsMatch.length > 0) return containsMatch[0];
 
     return null;
+  };
+
+  const handleNameKeyDown = (e: React.KeyboardEvent) => {
+    if (e.key === 'Tab' && showIngDropdown && filteredIngs.length === 1) {
+      e.preventDefault();
+      handleIngOverride(filteredIngs[0]);
+    }
   };
 
   const handleIngOverride = (ing: Ingredient) => {
@@ -187,6 +199,7 @@ export default function AddBottleModal({ open, onClose, onCreated }: AddBottleMo
               placeholder="Type of spirit (e.g., Bourbon, Vodka, Triple Sec)"
               value={name}
               onChange={(e) => { setName(e.target.value); setIngOverride(''); }}
+              onKeyDown={handleNameKeyDown}
               className="w-full bg-[var(--bg-base)] border border-[var(--border-subtle)] rounded-lg px-3 py-2.5 text-sm text-[var(--text-primary)] placeholder-[var(--text-muted)] focus:border-[var(--accent)] focus:outline-none transition-colors"
               autoFocus
             />
