@@ -169,7 +169,7 @@ export default function AddBottleModal({ open, onClose, onCreated }: AddBottleMo
           <div>
             <input
               type="text"
-              placeholder="What bottle? (e.g., Maker's Mark, Tito's, Cointreau)"
+              placeholder="Type of spirit (e.g., Bourbon, Vodka, Triple Sec)"
               value={name}
               onChange={(e) => { setName(e.target.value); setIngOverride(''); }}
               className="w-full bg-[var(--bg-base)] border border-[var(--border-subtle)] rounded-lg px-3 py-2.5 text-sm text-[var(--text-primary)] placeholder-[var(--text-muted)] focus:border-[var(--accent)] focus:outline-none transition-colors"
