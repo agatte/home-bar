@@ -97,7 +97,7 @@ export default function AddBottleModal({ open, onClose, onCreated }: AddBottleMo
   };
 
   const handleNameKeyDown = (e: React.KeyboardEvent) => {
-    if (e.key === 'Tab' && showIngDropdown && filteredIngs.length === 1) {
+    if (e.key === 'Tab' && showIngDropdown && filteredIngs.length > 0) {
       e.preventDefault();
       handleIngOverride(filteredIngs[0]);
     }
