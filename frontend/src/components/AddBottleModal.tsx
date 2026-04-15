@@ -14,6 +14,7 @@ export default function AddBottleModal({ open, onClose, onCreated }: AddBottleMo
   const [ingredientName, setIngredientName] = useState('');
   const [ingOverride, setIngOverride] = useState('');
   const [showIngDropdown, setShowIngDropdown] = useState(false);
+  const [dropdownAutoOpened, setDropdownAutoOpened] = useState(false);
   const [brand, setBrand] = useState('');
   const [volumeMl, setVolumeMl] = useState(750);
   const [cost, setCost] = useState('');
@@ -46,6 +47,7 @@ export default function AddBottleModal({ open, onClose, onCreated }: AddBottleMo
           setIngredientId(match.id);
           setIngredientName(match.name);
           setShowIngDropdown(true);
+          setDropdownAutoOpened(true);
           setIngOverride('');
         } else {
           setIngredientId(match.id);
@@ -106,16 +108,24 @@ export default function AddBottleModal({ open, onClose, onCreated }: AddBottleMo
     setIngredientName(ing.name);
     setIngOverride(ing.name);
     setShowIngDropdown(false);
+    setDropdownAutoOpened(false);
   };
 
   const ingSearchText = ingOverride || '';
-  const parentChildren = showIngDropdown && !ingSearchText && ingredientId
+  const matchedParent = showIngDropdown && !ingSearchText && ingredientId
+    ? ingredients.find((i) => i.id === ingredientId) ?? null
+    : null;
+  const parentChildren = matchedParent
     ? ingredients.filter((i) => i.parent_id === ingredientId)
+    : [];
+  // Include the parent itself as a selectable option alongside its children
+  const parentWithChildren = matchedParent && parentChildren.length > 0
+    ? [matchedParent, ...parentChildren]
     : [];
   const filteredIngs = showIngDropdown && ingSearchText
     ? ingredients.filter((i) => i.name.toLowerCase().includes(ingSearchText.toLowerCase()))
-    : showIngDropdown && parentChildren.length > 0
-    ? parentChildren
+    : showIngDropdown && parentWithChildren.length > 0
+    ? parentWithChildren
     : showIngDropdown
     ? ingredients.filter((i) => !i.parent_id || i.category !== 'other').slice(0, 30)
     : [];
@@ -175,6 +185,7 @@ export default function AddBottleModal({ open, onClose, onCreated }: AddBottleMo
     setIngredientName('');
     setIngOverride('');
     setShowIngDropdown(false);
+    setDropdownAutoOpened(false);
     setBrand('');
     setVolumeMl(750);
     setCost('');
@@ -209,12 +220,12 @@ export default function AddBottleModal({ open, onClose, onCreated }: AddBottleMo
               <div className="flex items-center gap-2 mt-1.5">
                 <span className="text-xs text-slate-500">Type:</span>
                 <span className="text-xs text-[var(--accent)] font-medium">{ingredientName}</span>
-                {showIngDropdown && parentChildren.length > 0 ? (
+                {showIngDropdown && parentWithChildren.length > 0 ? (
                   <span className="text-xs text-slate-500">— pick a specific type below</span>
                 ) : (
                   <button
                     type="button"
-                    onClick={() => setShowIngDropdown(!showIngDropdown)}
+                    onClick={() => { setShowIngDropdown(!showIngDropdown); setDropdownAutoOpened(false); }}
                     className="text-xs text-[var(--text-muted)] hover:text-[var(--text-secondary)] underline underline-offset-2 cursor-pointer"
                   >
                     change
@@ -227,7 +238,7 @@ export default function AddBottleModal({ open, onClose, onCreated }: AddBottleMo
                 <span className="text-xs text-slate-500">No auto-match —</span>
                 <button
                   type="button"
-                  onClick={() => setShowIngDropdown(true)}
+                  onClick={() => { setShowIngDropdown(true); setDropdownAutoOpened(false); }}
                   className="text-xs text-[var(--accent)] hover:text-amber-500 underline underline-offset-2 cursor-pointer"
                 >
                   select type manually
@@ -244,7 +255,7 @@ export default function AddBottleModal({ open, onClose, onCreated }: AddBottleMo
                   value={ingOverride}
                   onChange={(e) => setIngOverride(e.target.value)}
                   className="w-full bg-[var(--bg-base)] border border-[var(--border-subtle)] rounded-lg px-3 py-1.5 text-xs text-[var(--text-primary)] placeholder-[var(--text-muted)] focus:border-[var(--accent)] focus:outline-none transition-colors"
-                  autoFocus
+                  autoFocus={!dropdownAutoOpened}
                 />
                 <div className="mt-1 max-h-36 overflow-y-auto bg-[var(--bg-base)] border border-[var(--border-subtle)] rounded-lg">
                   {filteredIngs.slice(0, 25).map((ing) => (
