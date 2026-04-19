@@ -67,11 +67,23 @@ The app is fully functional and running on the LAN at port 8001. Home Hub integr
 - Guest menu at /menu — standalone mobile-first page, no auth required
 - Order queue: Pending → Making → Ready → Delivered with state machine
 - Live polling (5s) for both guest status tracking and host kanban
-- Stock deduction (~3% per bottle) on order completion
+- Stock deduction (~3% per bottle) on order completion — matches bottles anywhere in the recipe ingredient's lineage (self, ancestors, descendants)
 - Party analytics: drinks served, unique guests, most popular, peak hour
 - Party history with past session stats
 - QR code for guest menu URL
 - Venmo tip jar on guest menu
+
+### Bartender Mode
+- Chrome-less `/bartender` route outside the host Layout — full iPad viewport, no nav
+- Focus view on one order at a time: oldest `making` → oldest `ready` → oldest `pending`
+- Auto-advances to the next order on delivery
+- Parsed numbered steps, ingredient list with scaled amounts, recipe-color-tinted UI
+- Big 72px action buttons: Start Making → Mark Ready → Delivered (+stock deduction)
+- Inline step timers: shake/stir/blend/muddle keywords trigger an in-step countdown pill (default durations 15/30/20/10 s, overridden by explicit "for N seconds" in the step text)
+- Circular SVG progress ring, two-tone Web Audio API beep on completion, long-press to reset
+- Timer completion auto-checks the step as done
+- "Up Next" strip on the right previews the next queued orders
+- Nav link appears next to Orders while party mode is active
 
 ### Home Hub Integration
 - `/api/status` endpoint polled by Home Hub every 10 minutes
@@ -157,6 +169,7 @@ The app is fully functional and running on the LAN at port 8001. Home Hub integr
 | Recipes | `/recipes` | Host app |
 | Recipe Detail | `/recipes/:slug` | Host app |
 | Order Queue | `/orders` | Host app (party mode only) |
+| Bartender Mode | `/bartender` | Standalone (no nav, party mode only) |
 | Settings | `/settings` | Host app |
 | Guest Menu | `/menu` | Standalone (no nav) |
 
@@ -193,18 +206,18 @@ F:/home-bar/
       hooks/                       # useApi, usePartyMode, usePolling
       types/                       # TypeScript interfaces
       lib/                         # API client
-  tests/                           # 183 tests (pytest + pytest-asyncio)
+  tests/                           # 186 tests (pytest + pytest-asyncio)
   docs/
     PROJECT_SPEC.md                # This file
 ```
 
 ## Testing
 
-**183 tests across 14 files — all passing, ~10s runtime.**
+**186 tests across 14 files — all passing, ~10s runtime.**
 
 | Layer | Files | Tests | Key Coverage |
 |-------|-------|-------|-------------|
-| Unit — services | 7 | 130 | suggestion_engine 80%, order_service 89%, inventory 100%, party 96% |
+| Unit — services | 7 | 133 | suggestion_engine 80%, order_service 89%, inventory 100%, party 96% |
 | API integration | 7 | 53 | All endpoint groups: CRUD, state transitions, validation errors |
 
 **Stack:** pytest + pytest-asyncio, in-memory SQLite per test, httpx AsyncClient for API tests.

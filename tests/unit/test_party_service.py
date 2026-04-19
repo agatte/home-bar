@@ -45,6 +45,20 @@ class TestActivate:
         )
         assert result["session"]["menu_recipe_ids"] == recipe_ids
 
+    @patch("backend.services.home_hub_service.trigger_mode", new_callable=AsyncMock)
+    @patch("backend.services.home_hub_service.play_playlist", new_callable=AsyncMock)
+    async def test_clears_stuck_last_call(
+        self, mock_mode, mock_play, db_session, ingredient_tree, sample_recipes,
+    ):
+        # Simulate the scenario where a prior party triggered last_call but the
+        # 15-minute fade never cleared the flag (crash, restart, manual deactivate).
+        db_session.add(AppSetting(key="last_call", value={"active": True}))
+        await db_session.commit()
+
+        result = await party_service.activate(db_session, name="Fresh Party")
+        assert result["active"] is True
+        assert result["last_call"] is False
+
 
 class TestDeactivate:
 
@@ -71,6 +85,23 @@ class TestDeactivate:
     async def test_deactivate_no_active_party(self, db_session):
         result = await party_service.deactivate(db_session)
         assert result["active"] is False
+
+    async def test_deactivate_clears_last_call(
+        self, db_session, ingredient_tree, sample_recipes, active_party,
+    ):
+        # Seed last_call as stuck-on (simulating a running fade sequence)
+        db_session.add(AppSetting(key="last_call", value={"active": True}))
+        await db_session.commit()
+
+        await party_service.deactivate(db_session)
+
+        from sqlalchemy import select
+        result = await db_session.execute(
+            select(AppSetting).where(AppSetting.key == "last_call")
+        )
+        setting = result.scalars().first()
+        assert setting is not None
+        assert setting.value == {"active": False}
 
 
 class TestComputeStats:

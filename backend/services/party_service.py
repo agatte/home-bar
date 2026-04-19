@@ -78,6 +78,8 @@ async def activate(
         "active": True,
         "session_id": party.id,
     })
+    # Clear any stuck last_call flag from a prior party whose fade didn't finish.
+    await _set_setting(session, "last_call", {"active": False})
 
     await session.commit()
     logger.info(f"Party mode activated: session {party.id} ({party.name})")
@@ -121,6 +123,7 @@ async def deactivate(session: AsyncSession) -> Optional[dict]:
 
     # Update app_settings
     await _set_setting(session, "party_mode", {"active": False})
+    await _set_setting(session, "last_call", {"active": False})
     await session.commit()
 
     logger.info(f"Party mode deactivated: session {session_id}")
