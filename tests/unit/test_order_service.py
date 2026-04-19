@@ -186,6 +186,23 @@ class TestCompleteOrder:
         await db_session.refresh(sample_bottles["makers"])
         assert sample_bottles["makers"].current_amount_pct == 0
 
+    @patch("backend.services.order_service.home_hub_service.set_cocktail_lights", new_callable=AsyncMock)
+    async def test_increments_recipe_times_made(self, mock_lights, db_session, recipe_with_bottle):
+        assert recipe_with_bottle.times_made == 0
+        oid = (await order_service.create_order(db_session, recipe_with_bottle.id, "Alice"))["id"]
+        await order_service.update_status(db_session, oid, "making")
+        await order_service.update_status(db_session, oid, "ready")
+        await order_service.update_status(db_session, oid, "delivered")
+        await db_session.refresh(recipe_with_bottle)
+        assert recipe_with_bottle.times_made == 1
+
+    @patch("backend.services.order_service.home_hub_service.set_cocktail_lights", new_callable=AsyncMock)
+    async def test_cancelled_does_not_increment(self, mock_lights, db_session, recipe_with_bottle):
+        oid = (await order_service.create_order(db_session, recipe_with_bottle.id, "Alice"))["id"]
+        await order_service.update_status(db_session, oid, "cancelled")
+        await db_session.refresh(recipe_with_bottle)
+        assert recipe_with_bottle.times_made == 0
+
 
 class TestGetQueue:
 

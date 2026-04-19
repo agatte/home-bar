@@ -76,13 +76,16 @@ async def update_status(
     elif new_status == "delivered":
         order.completed_at = datetime.now(timezone.utc)
 
-    await session.commit()
-    await session.refresh(order)
-
-    # Get recipe info
+    # Get recipe info (and increment times_made on delivery)
     r = await session.execute(select(Recipe).where(Recipe.id == order.recipe_id))
     recipe = r.scalars().first()
     recipe_name = recipe.name if recipe else "Unknown"
+
+    if new_status == "delivered" and recipe:
+        recipe.times_made = (recipe.times_made or 0) + 1
+
+    await session.commit()
+    await session.refresh(order)
 
     # Cocktail color lighting — set Hue lights when making starts
     if new_status == "making" and recipe and recipe.color_hex:

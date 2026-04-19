@@ -18,6 +18,7 @@ export default function AddBottleModal({ open, onClose, onCreated }: AddBottleMo
   const [brand, setBrand] = useState('');
   const [volumeMl, setVolumeMl] = useState(750);
   const [cost, setCost] = useState('');
+  const [notes, setNotes] = useState('');
   const [barcode, setBarcode] = useState('');
   const [showBarcode, setShowBarcode] = useState(false);
   const [scanning, setScanning] = useState(false);
@@ -167,6 +168,7 @@ export default function AddBottleModal({ open, onClose, onCreated }: AddBottleMo
         volume_ml: volumeMl,
         cost: cost ? parseFloat(cost) : null,
         barcode: barcode.trim() || null,
+        notes: notes.trim() || null,
         current_amount_pct: 100,
       });
       onCreated();
@@ -189,6 +191,7 @@ export default function AddBottleModal({ open, onClose, onCreated }: AddBottleMo
     setBrand('');
     setVolumeMl(750);
     setCost('');
+    setNotes('');
     setBarcode('');
     setShowBarcode(false);
     setError('');
@@ -301,6 +304,14 @@ export default function AddBottleModal({ open, onClose, onCreated }: AddBottleMo
               className="flex-1 bg-[var(--bg-base)] border border-[var(--border-subtle)] rounded-lg px-3 py-2 text-sm text-[var(--text-primary)] placeholder-[var(--text-muted)] focus:border-[var(--accent)] focus:outline-none transition-colors"
             />
           </div>
+
+          <textarea
+            placeholder="Tasting notes (optional) — e.g., sweeter than Maker's, good for Old Fashioneds"
+            value={notes}
+            onChange={(e) => setNotes(e.target.value)}
+            rows={2}
+            className="w-full bg-[var(--bg-base)] border border-[var(--border-subtle)] rounded-lg px-3 py-2 text-sm text-[var(--text-primary)] placeholder-[var(--text-muted)] focus:border-[var(--accent)] focus:outline-none transition-colors resize-none"
+          />
 
           {/* Barcode — collapsible */}
           <div>

@@ -5,6 +5,7 @@ import { useApi } from '../hooks/useApi';
 import api from '../lib/api';
 import SuggestionCard from '../components/SuggestionCard';
 import ShoppingListPanel from '../components/ShoppingListPanel';
+import CocktailOfTheDay from '../components/CocktailOfTheDay';
 
 type Tab = 'suggestions' | 'shopping';
 
@@ -47,6 +48,11 @@ export default function WhatCanIMake() {
         >
           Surprise Me
         </button>
+      </div>
+
+      {/* Cocktail of the Day */}
+      <div className="mb-10">
+        <CocktailOfTheDay variant="dark" />
       </div>
 
       {/* Tabs */}

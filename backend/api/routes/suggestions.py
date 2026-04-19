@@ -30,6 +30,20 @@ async def get_random(session: AsyncSession = Depends(get_session)) -> dict:
     return result
 
 
+@router.get("/cocktail-of-the-day")
+async def get_cocktail_of_the_day(
+    session: AsyncSession = Depends(get_session),
+) -> dict:
+    """Get today's featured cocktail (stable for the calendar day)."""
+    result = await suggestion_engine.get_cocktail_of_the_day(session)
+    if not result:
+        raise HTTPException(
+            status_code=404,
+            detail="No recipes available yet.",
+        )
+    return result
+
+
 @router.get("/shopping-list")
 async def get_shopping_list(
     session: AsyncSession = Depends(get_session),

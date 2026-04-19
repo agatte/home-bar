@@ -1,6 +1,7 @@
 """Suggestion engine — 'What Can I Make?' with inventory matching."""
 import logging
 import random
+from datetime import date
 from typing import Optional
 
 from sqlalchemy import select
@@ -8,12 +9,15 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
 from backend.models import (
+    AppSetting,
     Bottle,
     Ingredient,
     IngredientSubstitution,
     Recipe,
     RecipeIngredient,
 )
+
+COCKTAIL_OF_DAY_KEY = "cocktail_of_the_day"
 
 logger = logging.getLogger("home_bar.suggestions")
 
@@ -327,6 +331,63 @@ async def get_random_makeable(session: AsyncSession) -> Optional[dict]:
     if not suggestions:
         return None
     return random.choice(suggestions)
+
+
+async def get_cocktail_of_the_day(session: AsyncSession) -> Optional[dict]:
+    """Return today's featured cocktail, recomputing if the saved pick is stale.
+
+    Prefers fully-makeable recipes weighted toward ones made less recently
+    (lower times_made). Falls back to any random recipe if inventory is empty.
+    Persisted in app_settings keyed by ISO date.
+    """
+    today_iso = date.today().isoformat()
+
+    # Look up today's saved pick
+    stored = await session.get(AppSetting, COCKTAIL_OF_DAY_KEY)
+    if stored and isinstance(stored.value, dict) and stored.value.get("date") == today_iso:
+        recipe_id = stored.value.get("recipe_id")
+        if recipe_id:
+            result = await session.execute(
+                select(Recipe).options(selectinload(Recipe.ingredients))
+                .where(Recipe.id == recipe_id)
+            )
+            recipe = result.scalars().first()
+            if recipe:
+                return _recipe_summary(recipe)
+
+    # Pick a new one — weight makeable recipes by inverse times_made
+    makeable_ids = await get_makeable_recipe_ids(session, max_missing=0)
+    if makeable_ids:
+        result = await session.execute(
+            select(Recipe).options(selectinload(Recipe.ingredients))
+            .where(Recipe.id.in_(makeable_ids))
+        )
+        candidates = result.scalars().all()
+    else:
+        # No makeable cocktails — fall back to any recipe so the widget still shows something
+        result = await session.execute(
+            select(Recipe).options(selectinload(Recipe.ingredients))
+        )
+        candidates = result.scalars().all()
+
+    if not candidates:
+        return None
+
+    # Weight: never-made = highest; decays as times_made grows. Always > 0.
+    weights = [1.0 / (1 + (r.times_made or 0)) for r in candidates]
+    pick = random.choices(candidates, weights=weights, k=1)[0]
+
+    # Persist
+    if stored:
+        stored.value = {"date": today_iso, "recipe_id": pick.id}
+    else:
+        session.add(AppSetting(
+            key=COCKTAIL_OF_DAY_KEY,
+            value={"date": today_iso, "recipe_id": pick.id},
+        ))
+    await session.commit()
+
+    return _recipe_summary(pick)
 
 
 async def get_shopping_list(session: AsyncSession) -> list[dict]:

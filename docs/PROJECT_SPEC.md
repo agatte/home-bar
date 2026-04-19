@@ -36,6 +36,7 @@ The app is fully functional and running on the LAN at port 8001. Home Hub integr
 - Percentage-based stock slider (0-100%)
 - Low-stock alerts with per-bottle threshold
 - Auto-matching ingredient type from bottle name
+- Per-bottle tasting notes (inline edit on bottle cards)
 - Soft delete (preserves recipe linkage)
 
 ### Cocktail Recipes
@@ -44,6 +45,7 @@ The app is fully functional and running on the LAN at port 8001. Home Hub integr
 - Search and filter by name, category, base spirit, availability, favorites
 - Large editorial cards with full-bleed images
 - Enriched detail page: flavor profiles, availability dots, numbered steps, similar cocktails, cocktail color tinting, batch scaling
+- `times_made` counter auto-increments when an order is delivered (powers sorting + future leaderboards)
 
 ### Ingredient System (Hierarchical)
 - 223 seeded ingredients in a tree hierarchy (Spirits > Whiskey > Bourbon > Maker's Mark)
@@ -58,6 +60,7 @@ The app is fully functional and running on the LAN at port 8001. Home Hub integr
 - Shopping maximizer: "Buy Dry Vermouth → unlock 12 recipes"
 - Random "Surprise Me" button
 - Batch scaling: +/- servings with scaled amounts
+- **Cocktail of the Day**: auto-featured daily pick, weighted toward less-made recipes, shown on Discover page and Guest Menu (stable per calendar day, persisted in `app_settings`)
 
 ### Guest Ordering (Party Mode)
 - Party mode activation with session naming and menu curation
@@ -121,6 +124,7 @@ The app is fully functional and running on the LAN at port 8001. Home Hub integr
 - `GET /api/suggestions` — Recipes ranked by availability
 - `GET /api/suggestions/random` — Random makeable cocktail
 - `GET /api/suggestions/shopping-list` — Shopping maximizer
+- `GET /api/suggestions/cocktail-of-the-day` — Featured daily pick (stable per day)
 
 ### Party Mode
 - `GET /api/party` — Party state + session info
@@ -189,19 +193,19 @@ F:/home-bar/
       hooks/                       # useApi, usePartyMode, usePolling
       types/                       # TypeScript interfaces
       lib/                         # API client
-  tests/                           # 178 tests (pytest + pytest-asyncio)
+  tests/                           # 183 tests (pytest + pytest-asyncio)
   docs/
     PROJECT_SPEC.md                # This file
 ```
 
 ## Testing
 
-**178 tests across 14 files — all passing, ~10s runtime.**
+**183 tests across 14 files — all passing, ~10s runtime.**
 
 | Layer | Files | Tests | Key Coverage |
 |-------|-------|-------|-------------|
-| Unit — services | 7 | 128 | suggestion_engine 80%, order_service 89%, inventory 100%, party 96% |
-| API integration | 7 | 50 | All endpoint groups: CRUD, state transitions, validation errors |
+| Unit — services | 7 | 130 | suggestion_engine 80%, order_service 89%, inventory 100%, party 96% |
+| API integration | 7 | 53 | All endpoint groups: CRUD, state transitions, validation errors |
 
 **Stack:** pytest + pytest-asyncio, in-memory SQLite per test, httpx AsyncClient for API tests.
 

@@ -34,20 +34,21 @@ Log every drink you actually make (not just party orders) with a timestamp, opti
 ### 8. Guest Profiles & Preferences
 When a guest places an order, remember them. Track returning guests' favorites, allergies (no nuts, no dairy), spirit preferences, and past orders. Next time they visit, the guest menu could show "Your usual?" at the top. Stores by guest name with fuzzy matching so "Mike" and "Michael" link up.
 
-### 9. Cocktail of the Day
-Auto-select a featured cocktail each day (or week) from your makeable recipes, weighted toward ones you haven't made recently. Display it prominently on the home screen and guest menu. Could tie into the Home Hub dashboard widget — "Tonight's featured cocktail: Negroni."
-
-### 10. Garnish & Supplies Tracking
+### 9. Garnish & Supplies Tracking
 Track non-liquid bar supplies: cocktail picks, napkins, straws, ice molds, citrus fruits for garnish, mint, olives, cherries. Simple checklist-style inventory so you don't realize you're out of limes halfway through a party. Could flag recipes where you have the liquid ingredients but are missing the garnish.
 
-### 11. Multi-Location Bottles
+### 10. Multi-Location Bottles
 Support bottles being in different spots — main bar, kitchen, outdoor bar cart, storage closet. Filter suggestions by location so you're not running to the basement mid-party. Simple location tag per bottle, location filter on the inventory and suggestion pages.
 
-### 12. Recipe Video & Technique Library
+### 11. Recipe Video & Technique Library
 Link recipes to technique tutorials — what does "dry shake" mean, how do you properly muddle, what's a rinse vs. a float. Either embedded YouTube links or short written guides. Useful for guests who want to learn, or for you when you're trying a technique you haven't done before.
 
-### 13. Tasting Notes on Bottles
-Rate your bottles and add tasting notes. "This bourbon is sweeter than Maker's, good for Old Fashioneds." Over time, build a personal flavor reference that helps you decide which specific bottle to use when a recipe just says "bourbon." Pairs well with the flavor profile system (#3) but works standalone too.
+---
+
+## Shipped
+
+- **Cocktail of the Day** — auto-featured daily pick weighted toward less-made recipes; shown on Discover and Guest Menu. Shipped 2026-04-19.
+- **Tasting Notes on Bottles** — per-bottle notes field with inline edit on bottle cards and entry during add flow. Shipped 2026-04-19.
 
 ---
 

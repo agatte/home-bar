@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import type { PartyMenuRecipe, Order, PartyState } from '../types';
 import api from '../lib/api';
 import { usePolling } from '../hooks/usePolling';
+import CocktailOfTheDay from '../components/CocktailOfTheDay';
 
 type Phase = 'browse' | 'order' | 'status';
 
@@ -115,6 +116,18 @@ export default function GuestMenu() {
         {/* BROWSE PHASE */}
         {phase === 'browse' && (
           <>
+            {/* Featured cocktail — only selectable if on the party menu */}
+            <div className="mb-6">
+              <CocktailOfTheDay
+                variant="light"
+                linkable={false}
+                onSelect={(recipe) => {
+                  const onMenu = recipes.find((r) => r.id === recipe.id);
+                  if (onMenu) handleSelect(onMenu);
+                }}
+              />
+            </div>
+
             <p className="text-center mb-6" style={{ color: '#6b6560', fontSize: '16px' }}>
               Tap a drink to order
             </p>

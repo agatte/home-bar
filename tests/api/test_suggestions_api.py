@@ -28,3 +28,23 @@ class TestSuggestionsAPI:
         assert resp.status_code == 200
         data = resp.json()
         assert data["count"] == 0
+
+    async def test_cocktail_of_the_day_empty(self, client):
+        resp = await client.get("/api/suggestions/cocktail-of-the-day")
+        assert resp.status_code == 404
+
+    async def test_cocktail_of_the_day_returns_recipe(
+        self, client, ingredient_tree, sample_bottles, sample_recipes
+    ):
+        resp = await client.get("/api/suggestions/cocktail-of-the-day")
+        assert resp.status_code == 200
+        data = resp.json()
+        assert "name" in data
+        assert "slug" in data
+
+    async def test_cocktail_of_the_day_stable_within_day(
+        self, client, ingredient_tree, sample_bottles, sample_recipes
+    ):
+        first = (await client.get("/api/suggestions/cocktail-of-the-day")).json()
+        second = (await client.get("/api/suggestions/cocktail-of-the-day")).json()
+        assert first["id"] == second["id"]

@@ -11,10 +11,26 @@ export default function BottleCard({ bottle, onUpdate }: BottleCardProps) {
   const [pct, setPct] = useState(bottle.current_amount_pct);
   const [saving, setSaving] = useState(false);
   const [confirming, setConfirming] = useState(false);
+  const [editingNotes, setEditingNotes] = useState(false);
+  const [notesDraft, setNotesDraft] = useState(bottle.notes || '');
+  const [savingNotes, setSavingNotes] = useState(false);
 
   const handleDelete = async () => {
     await api.delete(`/api/bottles/${bottle.id}`);
     onUpdate?.();
+  };
+
+  const handleSaveNotes = async () => {
+    setSavingNotes(true);
+    try {
+      await api.put(`/api/bottles/${bottle.id}`, {
+        notes: notesDraft.trim() || null,
+      });
+      setEditingNotes(false);
+      onUpdate?.();
+    } finally {
+      setSavingNotes(false);
+    }
   };
 
   const isLow = pct <= bottle.low_stock_threshold;
@@ -83,6 +99,53 @@ export default function BottleCard({ bottle, onUpdate }: BottleCardProps) {
         {isLow && !isEmpty && <span className="text-xs text-red-400/70">Low</span>}
         {isEmpty && <span className="text-xs text-[var(--text-muted)]">Empty</span>}
         {saving && <span className="text-xs text-[var(--text-muted)]">Saving...</span>}
+      </div>
+
+      {/* Tasting notes */}
+      <div className="mt-3 pt-3 border-t border-[var(--border-subtle)]">
+        {editingNotes ? (
+          <div className="space-y-2">
+            <textarea
+              value={notesDraft}
+              onChange={(e) => setNotesDraft(e.target.value)}
+              rows={2}
+              placeholder="Tasting notes (e.g., smoky, sweeter than Maker's)"
+              className="w-full bg-[var(--bg-base)] border border-[var(--border-subtle)] rounded-lg px-2.5 py-1.5 text-xs text-[var(--text-primary)] placeholder-[var(--text-muted)] focus:border-[var(--accent)] focus:outline-none resize-none"
+              autoFocus
+            />
+            <div className="flex gap-2 justify-end">
+              <button
+                onClick={() => { setNotesDraft(bottle.notes || ''); setEditingNotes(false); }}
+                className="text-xs text-[var(--text-muted)] hover:text-[var(--text-secondary)] cursor-pointer"
+              >
+                cancel
+              </button>
+              <button
+                onClick={handleSaveNotes}
+                disabled={savingNotes}
+                className="text-xs text-[var(--gold)] hover:text-amber-400 disabled:opacity-50 cursor-pointer"
+              >
+                {savingNotes ? 'saving...' : 'save'}
+              </button>
+            </div>
+          </div>
+        ) : bottle.notes ? (
+          <button
+            onClick={() => setEditingNotes(true)}
+            className="w-full text-left cursor-pointer group"
+          >
+            <p className="text-xs text-[var(--text-secondary)] italic leading-relaxed group-hover:text-[var(--text-primary)] transition-colors">
+              &ldquo;{bottle.notes}&rdquo;
+            </p>
+          </button>
+        ) : (
+          <button
+            onClick={() => setEditingNotes(true)}
+            className="text-xs text-[var(--text-muted)] hover:text-[var(--text-secondary)] underline underline-offset-2 cursor-pointer"
+          >
+            + tasting notes
+          </button>
+        )}
       </div>
     </div>
   );
