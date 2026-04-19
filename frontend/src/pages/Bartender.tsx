@@ -5,6 +5,8 @@ import { usePolling } from '../hooks/usePolling';
 import { useApi } from '../hooks/useApi';
 import api from '../lib/api';
 import { formatAmount, parseSteps } from '../lib/recipe';
+import { detectTechnique } from '../lib/technique';
+import StepTimer from '../components/StepTimer';
 
 type AdvanceLabel = 'Start Making' | 'Mark Ready' | 'Delivered';
 
@@ -199,18 +201,22 @@ export default function Bartender() {
                 <ol className="space-y-3">
                   {steps.map((step, idx) => {
                     const checked = checkedSteps[current.id]?.has(idx) ?? false;
+                    const technique = detectTechnique(step);
+                    const resolvedAccent = recipe.color_hex || '#d4af37';
                     return (
                       <li key={idx}>
-                        <button
-                          onClick={() => toggleStep(current.id, idx)}
-                          className="w-full flex items-start gap-4 p-4 rounded-xl border text-left cursor-pointer transition-all active:scale-[0.99]"
+                        <div
+                          className="flex items-start gap-4 p-4 rounded-xl border transition-all"
                           style={{
                             borderColor: checked ? `${accent}50` : 'var(--border-subtle)',
                             background: checked ? accentSoft : 'var(--bg-surface)',
                           }}
                         >
-                          <span
-                            className="w-12 h-12 rounded-full shrink-0 flex items-center justify-center text-lg font-mono"
+                          <button
+                            type="button"
+                            onClick={() => toggleStep(current.id, idx)}
+                            aria-label={checked ? 'Mark step incomplete' : 'Mark step done'}
+                            className="w-12 h-12 rounded-full shrink-0 flex items-center justify-center text-lg font-mono cursor-pointer transition-colors"
                             style={{
                               border: `1.5px solid ${checked ? accent : 'var(--border)'}`,
                               color: checked ? accent : 'var(--text-muted)',
@@ -218,14 +224,37 @@ export default function Bartender() {
                             }}
                           >
                             {checked ? '\u2713' : idx + 1}
-                          </span>
-                          <p
-                            className={`text-[17px] leading-relaxed pt-2 ${checked ? 'line-through opacity-60' : ''}`}
-                            style={{ color: 'var(--text-secondary)' }}
-                          >
-                            {step}
-                          </p>
-                        </button>
+                          </button>
+                          <div className="flex-1 min-w-0">
+                            <button
+                              type="button"
+                              onClick={() => toggleStep(current.id, idx)}
+                              className="w-full text-left cursor-pointer"
+                            >
+                              <p
+                                className={`text-[17px] leading-relaxed pt-2 ${checked ? 'line-through opacity-60' : ''}`}
+                                style={{ color: 'var(--text-secondary)' }}
+                              >
+                                {step}
+                              </p>
+                            </button>
+                            {technique && !checked && (
+                              <div className="mt-3">
+                                <StepTimer
+                                  durationSec={technique.durationSec}
+                                  label={technique.label}
+                                  accentColor={resolvedAccent}
+                                  resetKey={`${current.id}:${idx}`}
+                                  onComplete={() => {
+                                    if (!(checkedSteps[current.id]?.has(idx))) {
+                                      toggleStep(current.id, idx);
+                                    }
+                                  }}
+                                />
+                              </div>
+                            )}
+                          </div>
+                        </div>
                       </li>
                     );
                   })}
