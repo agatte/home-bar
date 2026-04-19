@@ -21,9 +21,12 @@ npm run build
 echo "Done"
 
 # --- Restart service ---
+# daemon-reload picks up any changes to deploy/home-bar.service.
+# Both commands are in /etc/sudoers.d/home-bar so no password prompt.
 echo ""
 echo "--- Restarting service ---"
-sudo systemctl restart home-bar
+sudo /usr/bin/systemctl daemon-reload
+sudo /usr/bin/systemctl restart home-bar
 echo "Service restarted"
 
 # --- Health check ---

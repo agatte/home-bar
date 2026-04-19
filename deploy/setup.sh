@@ -54,6 +54,16 @@ sudo systemctl enable home-bar
 sudo systemctl start home-bar
 echo "Service installed and started"
 
+# --- sudoers rule for deploy automation ---
+# Lets deploy.sh run `systemctl restart` + `daemon-reload` without a password,
+# so `ssh anthony@host bash deploy/deploy.sh` works over non-interactive SSH.
+echo ""
+echo "--- Installing sudoers rule ---"
+SUDOERS_SRC="$PROJECT_DIR/deploy/sudoers.d/home-bar"
+sudo visudo -cf "$SUDOERS_SRC"  # syntax-check before install
+sudo install -m 0440 -o root -g root "$SUDOERS_SRC" /etc/sudoers.d/home-bar
+echo "Sudoers rule installed"
+
 # --- Health check ---
 echo ""
 echo "--- Verifying deployment ---"

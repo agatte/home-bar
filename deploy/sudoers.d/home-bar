@@ -1,0 +1,4 @@
+# Home Bar — passwordless sudo for deploy automation.
+# Installed to /etc/sudoers.d/home-bar by deploy/setup.sh.
+# Scope is limited to the two systemctl verbs the deploy script needs.
+anthony ALL=(root) NOPASSWD: /usr/bin/systemctl restart home-bar, /usr/bin/systemctl daemon-reload
