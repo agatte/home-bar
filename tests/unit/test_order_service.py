@@ -203,6 +203,37 @@ class TestCompleteOrder:
         await db_session.refresh(recipe_with_bottle)
         assert recipe_with_bottle.times_made == 0
 
+    @patch("backend.services.order_service.home_hub_service.set_cocktail_lights", new_callable=AsyncMock)
+    async def test_deduction_matches_descendant_bottle(
+        self, mock_lights, db_session, ingredient_tree, sample_bottles
+    ):
+        """Recipe calls for a parent ingredient (Whiskey) — bottle tagged with a
+        descendant (Bourbon via Maker's Mark) should still be deducted.
+        This is the common real-world case: recipes use generic ingredients,
+        inventory has specific brands."""
+        recipe = Recipe(
+            name="Generic Whiskey Drink",
+            slug="generic-whiskey-drink",
+            category="classic",
+            instructions="Stir.",
+        )
+        db_session.add(recipe)
+        await db_session.flush()
+        db_session.add(RecipeIngredient(
+            recipe_id=recipe.id,
+            ingredient_id=ingredient_tree["whiskey"].id,  # parent of Bourbon
+            amount=2.0, unit="oz", sort_order=0,
+        ))
+        await db_session.commit()
+
+        oid = (await order_service.create_order(db_session, recipe.id, "Alice"))["id"]
+        await order_service.update_status(db_session, oid, "making")
+        await order_service.update_status(db_session, oid, "ready")
+        await order_service.complete_order(db_session, oid, deduct_stock=True)
+
+        await db_session.refresh(sample_bottles["makers"])
+        assert sample_bottles["makers"].current_amount_pct == 77  # 80 - 3
+
 
 class TestGetQueue:
 
