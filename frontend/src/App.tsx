@@ -7,12 +7,16 @@ import Settings from './pages/Settings';
 import WhatCanIMake from './pages/WhatCanIMake';
 import GuestMenu from './pages/GuestMenu';
 import OrderQueue from './pages/OrderQueue';
+import Bartender from './pages/Bartender';
 
 export default function App() {
   return (
     <Routes>
       {/* Guest menu — standalone, no Layout wrapper */}
       <Route path="/menu" element={<GuestMenu />} />
+
+      {/* Bartender mode — chrome-less, touch-optimized focus view */}
+      <Route path="/bartender" element={<Bartender />} />
 
       {/* Host app — wrapped in Layout */}
       <Route element={<Layout />}>

@@ -15,7 +15,12 @@ export default function Layout() {
   const activeOrders = pendingCount + makingCount;
 
   const navItems = active
-    ? [...baseNavItems.slice(0, 3), { to: '/orders', label: 'Orders' }, baseNavItems[3]]
+    ? [
+        ...baseNavItems.slice(0, 3),
+        { to: '/orders', label: 'Orders' },
+        { to: '/bartender', label: 'Bartender' },
+        baseNavItems[3],
+      ]
     : baseNavItems;
 
   return (
