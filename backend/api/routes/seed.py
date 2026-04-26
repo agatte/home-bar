@@ -9,7 +9,12 @@ from sqlalchemy.orm import selectinload
 
 from backend.database import get_session
 from backend.models import Recipe
-from backend.services.import_pipeline import import_from_cocktaildb, infer_cocktail_color
+from backend.services.curated_mocktails_service import CuratedMocktailsService
+from backend.services.import_pipeline import (
+    import_from_cocktaildb,
+    import_recipes,
+    infer_cocktail_color,
+)
 
 logger = logging.getLogger("home_bar.seed")
 
@@ -27,6 +32,16 @@ async def seed_from_cocktaildb(
         raise HTTPException(status_code=503, detail="CocktailDB service not available")
 
     stats = await import_from_cocktaildb(cocktaildb_service, session)
+    return {"status": "ok", **stats}
+
+
+@router.post("/mocktails")
+async def seed_mocktails(
+    session: AsyncSession = Depends(get_session),
+) -> dict:
+    """Import the curated mocktail recipes from data/mocktails.json."""
+    service = CuratedMocktailsService()
+    stats = await import_recipes(service, session, source_name="mocktails_curated")
     return {"status": "ok", **stats}
 
 

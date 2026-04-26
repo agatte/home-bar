@@ -1,0 +1,231 @@
+{
+  "_comment": "Curated non-alcoholic / mocktail recipes. Filling the gap left by TheCocktailDB's small mocktail catalog. Ingredient names match the canonical spellings already in the ingredients table; do not change casing without updating the table or the import pipeline alias map.",
+  "recipes": [
+    {
+      "id": "mc-lemonade",
+      "name": "Lemonade",
+      "glass_type": "highball",
+      "instructions": "Combine lemon juice and simple syrup in a tall glass. Top with cold water. Stir, add ice, and garnish with a lemon wheel.",
+      "ingredients": [
+        {"name": "Lemon Juice", "measure": "2 oz"},
+        {"name": "Simple Syrup", "measure": "1 oz"},
+        {"name": "Hot Water", "measure": "4 oz"}
+      ]
+    },
+    {
+      "id": "mc-shirley-temple",
+      "name": "Shirley Temple",
+      "glass_type": "highball",
+      "instructions": "Fill a tall glass with ice. Pour in grenadine, then top with chilled ginger ale. Stir gently and garnish with a maraschino cherry.",
+      "ingredients": [
+        {"name": "Ginger Ale", "measure": "6 oz"},
+        {"name": "Grenadine", "measure": "1/2 oz"},
+        {"name": "Maraschino Cherry", "measure": "1 garnish"}
+      ]
+    },
+    {
+      "id": "mc-arnold-palmer",
+      "name": "Arnold Palmer",
+      "glass_type": "highball",
+      "instructions": "Fill a tall glass with ice. Pour equal parts iced tea and lemonade. Stir and serve.",
+      "ingredients": [
+        {"name": "Iced tea", "measure": "4 oz"},
+        {"name": "Lemonade", "measure": "4 oz"}
+      ]
+    },
+    {
+      "id": "mc-virgin-mojito",
+      "name": "Virgin Mojito",
+      "glass_type": "highball",
+      "instructions": "Muddle mint leaves with simple syrup and lime juice in a tall glass. Fill with crushed ice and top with soda water. Stir gently and garnish with a mint sprig.",
+      "ingredients": [
+        {"name": "Lime Juice", "measure": "1 oz"},
+        {"name": "Simple Syrup", "measure": "3/4 oz"},
+        {"name": "Mint", "measure": "8 leaves"},
+        {"name": "Soda Water", "measure": "4 oz"}
+      ]
+    },
+    {
+      "id": "mc-roy-rogers",
+      "name": "Roy Rogers",
+      "glass_type": "highball",
+      "instructions": "Fill a tall glass with ice. Pour in grenadine, then top with cola. Stir gently and garnish with a maraschino cherry.",
+      "ingredients": [
+        {"name": "Cola", "measure": "6 oz"},
+        {"name": "Grenadine", "measure": "1/2 oz"},
+        {"name": "Maraschino Cherry", "measure": "1 garnish"}
+      ]
+    },
+    {
+      "id": "mc-virgin-pina-colada",
+      "name": "Virgin Pina Colada",
+      "glass_type": "hurricane",
+      "instructions": "Blend pineapple juice and coconut cream with crushed ice until smooth. Pour into a hurricane glass and garnish with a pineapple wedge.",
+      "ingredients": [
+        {"name": "Pineapple Juice", "measure": "4 oz"},
+        {"name": "Coconut Cream", "measure": "2 oz"}
+      ]
+    },
+    {
+      "id": "mc-cucumber-cooler",
+      "name": "Cucumber Cooler",
+      "glass_type": "highball",
+      "instructions": "Muddle cucumber slices with simple syrup and lime juice. Fill with ice and top with soda water. Stir gently and garnish with a cucumber slice.",
+      "ingredients": [
+        {"name": "Cucumber", "measure": "4 slices"},
+        {"name": "Lime Juice", "measure": "3/4 oz"},
+        {"name": "Simple Syrup", "measure": "1/2 oz"},
+        {"name": "Soda Water", "measure": "4 oz"}
+      ]
+    },
+    {
+      "id": "mc-mint-lemonade",
+      "name": "Mint Lemonade",
+      "glass_type": "highball",
+      "instructions": "Muddle mint with simple syrup in a tall glass. Add lemon juice and water, then fill with ice. Stir well and garnish with a mint sprig.",
+      "ingredients": [
+        {"name": "Lemon Juice", "measure": "2 oz"},
+        {"name": "Simple Syrup", "measure": "1 oz"},
+        {"name": "Mint", "measure": "8 leaves"},
+        {"name": "Hot Water", "measure": "4 oz"}
+      ]
+    },
+    {
+      "id": "mc-sweet-iced-tea",
+      "name": "Sweet Iced Tea",
+      "glass_type": "highball",
+      "instructions": "Steep tea in hot water, then dissolve sugar while warm. Cool, pour over ice, and garnish with a lemon wheel.",
+      "ingredients": [
+        {"name": "Tea", "measure": "8 oz"},
+        {"name": "Hot Water", "measure": "8 oz"},
+        {"name": "Sugar", "measure": "2 tbsp"}
+      ]
+    },
+    {
+      "id": "mc-cranberry-lime-spritzer",
+      "name": "Cranberry Lime Spritzer",
+      "glass_type": "highball",
+      "instructions": "Combine cranberry juice and lime juice in an ice-filled glass. Top with soda water and stir. Garnish with a lime wedge.",
+      "ingredients": [
+        {"name": "Cranberry Juice", "measure": "3 oz"},
+        {"name": "Lime Juice", "measure": "1/2 oz"},
+        {"name": "Soda Water", "measure": "3 oz"}
+      ]
+    },
+    {
+      "id": "mc-ginger-lime-spritzer",
+      "name": "Ginger Lime Spritzer",
+      "glass_type": "highball",
+      "instructions": "Combine lime juice and simple syrup in an ice-filled glass. Top with cold ginger beer and stir gently. Garnish with a lime wedge.",
+      "ingredients": [
+        {"name": "Ginger Beer", "measure": "5 oz"},
+        {"name": "Lime Juice", "measure": "3/4 oz"},
+        {"name": "Simple Syrup", "measure": "1/2 oz"}
+      ]
+    },
+    {
+      "id": "mc-virgin-bloody-mary",
+      "name": "Virgin Bloody Mary",
+      "glass_type": "highball",
+      "instructions": "Combine all ingredients in a shaker with ice. Roll between two shakers (do not shake hard). Strain into an ice-filled glass. Garnish with a celery stalk and lemon wedge.",
+      "ingredients": [
+        {"name": "Tomato Juice", "measure": "5 oz"},
+        {"name": "Lemon Juice", "measure": "1/2 oz"},
+        {"name": "Worcestershire Sauce", "measure": "2 dash"},
+        {"name": "Tabasco", "measure": "3 dash"},
+        {"name": "Celery salt", "measure": "1 pinch"}
+      ]
+    },
+    {
+      "id": "mc-honey-lemon-cooler",
+      "name": "Honey Lemon Cooler",
+      "glass_type": "highball",
+      "instructions": "Stir lemon juice and honey together until honey dissolves. Pour into an ice-filled glass and top with soda water. Garnish with a lemon wheel.",
+      "ingredients": [
+        {"name": "Lemon Juice", "measure": "1 oz"},
+        {"name": "Honey", "measure": "3/4 oz"},
+        {"name": "Soda Water", "measure": "5 oz"}
+      ]
+    },
+    {
+      "id": "mc-apple-ginger-fizz",
+      "name": "Apple Ginger Fizz",
+      "glass_type": "highball",
+      "instructions": "Pour apple juice and lime juice into an ice-filled glass. Top with cold ginger beer and stir gently. Garnish with an apple slice.",
+      "ingredients": [
+        {"name": "Apple Juice", "measure": "3 oz"},
+        {"name": "Ginger Beer", "measure": "3 oz"},
+        {"name": "Lime Juice", "measure": "1/2 oz"}
+      ]
+    },
+    {
+      "id": "mc-hot-toddy-af",
+      "name": "Hot Toddy (Alcohol-Free)",
+      "glass_type": "mug",
+      "instructions": "Stir honey into hot water until dissolved. Add lemon juice and a cinnamon stick. Serve warm.",
+      "ingredients": [
+        {"name": "Hot Water", "measure": "6 oz"},
+        {"name": "Honey", "measure": "1 tbsp"},
+        {"name": "Lemon Juice", "measure": "3/4 oz"},
+        {"name": "Cinnamon", "measure": "1 pinch"}
+      ]
+    },
+    {
+      "id": "mc-pineapple-mint-cooler",
+      "name": "Pineapple Mint Cooler",
+      "glass_type": "highball",
+      "instructions": "Muddle mint with lime juice in a tall glass. Add pineapple juice and ice, then top with soda water. Stir gently and garnish with a mint sprig.",
+      "ingredients": [
+        {"name": "Pineapple Juice", "measure": "3 oz"},
+        {"name": "Mint", "measure": "6 leaves"},
+        {"name": "Lime Juice", "measure": "1/2 oz"},
+        {"name": "Soda Water", "measure": "3 oz"}
+      ]
+    },
+    {
+      "id": "mc-tropical-sunrise",
+      "name": "Tropical Sunrise",
+      "glass_type": "highball",
+      "instructions": "Pour orange juice and pineapple juice into an ice-filled glass. Slowly drizzle grenadine down the side so it sinks. Do not stir.",
+      "ingredients": [
+        {"name": "Orange Juice", "measure": "3 oz"},
+        {"name": "Pineapple Juice", "measure": "3 oz"},
+        {"name": "Grenadine", "measure": "1/2 oz"}
+      ]
+    },
+    {
+      "id": "mc-cherry-limeade",
+      "name": "Cherry Limeade",
+      "glass_type": "highball",
+      "instructions": "Stir lime juice, cherry juice, and sugar together until sugar dissolves. Pour into an ice-filled glass and top with soda water. Garnish with a maraschino cherry.",
+      "ingredients": [
+        {"name": "Lime Juice", "measure": "1 oz"},
+        {"name": "Cherry Juice", "measure": "1 oz"},
+        {"name": "Sugar", "measure": "1 tbsp"},
+        {"name": "Soda Water", "measure": "5 oz"}
+      ]
+    },
+    {
+      "id": "mc-grapefruit-tonic",
+      "name": "Grapefruit Tonic",
+      "glass_type": "highball",
+      "instructions": "Pour grapefruit juice and lime juice into an ice-filled glass. Top with chilled tonic water and stir gently. Garnish with a grapefruit wedge.",
+      "ingredients": [
+        {"name": "Grapefruit Juice", "measure": "2 oz"},
+        {"name": "Tonic Water", "measure": "4 oz"},
+        {"name": "Lime Juice", "measure": "1/2 oz"}
+      ]
+    },
+    {
+      "id": "mc-pineapple-ginger-cooler",
+      "name": "Pineapple Ginger Cooler",
+      "glass_type": "highball",
+      "instructions": "Pour pineapple juice and lime juice into an ice-filled glass. Top with cold ginger beer and stir gently. Garnish with a pineapple wedge.",
+      "ingredients": [
+        {"name": "Pineapple Juice", "measure": "3 oz"},
+        {"name": "Ginger Beer", "measure": "3 oz"},
+        {"name": "Lime Juice", "measure": "1/2 oz"}
+      ]
+    }
+  ]
+}

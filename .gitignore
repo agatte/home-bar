@@ -17,7 +17,8 @@ venv/
 node_modules/
 
 # Generated
-data/
+data/*
+!data/mocktails.json
 logs/
 *.db
 *.sqlite3

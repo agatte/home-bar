@@ -23,10 +23,19 @@ class TestNormalizeMeasurement:
         assert amount == 1.5
         assert unit == "oz"
 
-    def test_fraction_only_greedy(self):
-        # Regex greedily captures "1" as whole from "1/2", remainder is "/2 oz"
+    def test_bare_fraction(self):
+        # Bare fraction like "1/2 oz" parses as 0.5 oz (the regex uses a
+        # lookahead so the whole-number group doesn't eat the numerator).
         amount, unit = normalize_measurement("1/2 oz")
-        assert amount == 1.0
+        assert amount == 0.5
+        assert unit == "oz"
+
+    def test_decimal_under_one(self):
+        # Sub-1 decimals like "0.5 oz" should parse cleanly, not as
+        # whole=0 + remainder=".5 oz".
+        amount, unit = normalize_measurement("0.5 oz")
+        assert amount == 0.5
+        assert unit == "oz"
 
     def test_unicode_fraction_half(self):
         amount, unit = normalize_measurement("1\u00bd oz")
@@ -89,9 +98,11 @@ class TestNormalizeMeasurement:
         assert unit == "garnish"
 
     def test_decimal_in_leading_position(self):
-        # Regex captures "2" as whole; ".5 oz" stays in remainder
+        # "2.5 oz" should parse as 2.5 oz (whole-number group requires a
+        # following space, so it doesn't eat "2" from "2.5").
         amount, unit = normalize_measurement("2.5 oz")
-        assert amount == 2.0
+        assert amount == 2.5
+        assert unit == "oz"
 
     def test_no_unit(self):
         amount, unit = normalize_measurement("3")

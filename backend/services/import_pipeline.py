@@ -208,9 +208,10 @@ def normalize_measurement(raw: str) -> tuple[Optional[float], Optional[str]]:
             return amount, unit
 
     # Parse "1 1/2 oz", "2.5 oz", "1/2 oz"
-    # Pattern: optional whole number, optional fraction, optional unit
+    # Pattern: optional whole number (followed by space, so we don't eat the
+    # numerator of a bare fraction like "1/2"), optional fraction, optional unit.
     match = re.match(
-        r"(\d+)?\s*(\d+/\d+)?\s*(.+)?",
+        r"(\d+(?=\s))?\s*(\d+/\d+)?\s*(.+)?",
         text.strip(),
     )
     if not match:
@@ -499,32 +500,39 @@ def _make_slug(name: str) -> str:
     return slug or "recipe"
 
 
-async def import_from_cocktaildb(
-    service: CocktailDBService,
+async def import_recipes(
+    service,
     session: AsyncSession,
+    source_name: str = "cocktaildb",
 ) -> dict:
-    """Full import pipeline: fetch all drinks, normalize, import.
+    """Full import pipeline: fetch all drinks from a source, normalize, import.
+
+    The service must expose ``get_all_drinks()`` returning a list of drink dicts
+    in the shape produced by ``CocktailDBService._parse_single_drink`` (id, name,
+    category, glass_type, instructions, image_url, ingredients[], is_alcoholic).
 
     Returns stats dict with imported, skipped, errors counts.
     """
     stats = {"imported": 0, "skipped": 0, "errors": 0, "total_fetched": 0}
 
-    logger.info("Starting CocktailDB import...")
+    logger.info(f"Starting recipe import from source '{source_name}'...")
     drinks = await service.get_all_drinks()
     stats["total_fetched"] = len(drinks)
-    logger.info(f"Fetched {len(drinks)} drinks from CocktailDB")
+    logger.info(f"Fetched {len(drinks)} drinks from {source_name}")
 
     for drink in drinks:
         try:
-            # Skip if already imported
+            # Skip if already imported (per-source via source_id)
             existing = await session.execute(
-                select(Recipe).where(Recipe.source_id == drink["id"])
+                select(Recipe)
+                .where(Recipe.source == source_name)
+                .where(Recipe.source_id == drink["id"])
             )
             if existing.scalars().first():
                 stats["skipped"] += 1
                 continue
 
-            # Check name uniqueness
+            # Check name uniqueness across all sources
             name_check = await session.execute(
                 select(Recipe).where(func.lower(Recipe.name) == drink["name"].lower())
             )
@@ -557,7 +565,7 @@ async def import_from_cocktaildb(
                 instructions=drink.get("instructions", ""),
                 image_url=drink.get("image_url"),
                 color_hex=color_hex,
-                source="cocktaildb",
+                source=source_name,
                 source_id=drink["id"],
             )
             session.add(recipe)
@@ -599,7 +607,15 @@ async def import_from_cocktaildb(
             stats["errors"] += 1
 
     logger.info(
-        f"Import complete: {stats['imported']} imported, "
+        f"Import complete ({source_name}): {stats['imported']} imported, "
         f"{stats['skipped']} skipped, {stats['errors']} errors"
     )
     return stats
+
+
+async def import_from_cocktaildb(
+    service: CocktailDBService,
+    session: AsyncSession,
+) -> dict:
+    """Backwards-compatible wrapper. Imports from TheCocktailDB."""
+    return await import_recipes(service, session, source_name="cocktaildb")
