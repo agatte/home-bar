@@ -2,7 +2,7 @@ import { useState } from 'react';
 import type { Bottle } from '../types';
 import { useApi } from '../hooks/useApi';
 import BottleCard from '../components/BottleCard';
-import AddBottleModal from '../components/AddBottleModal';
+import IngredientPicker from '../components/IngredientPicker';
 
 type SortKey = 'name' | 'current_amount_pct' | 'ingredient_name';
 
@@ -95,11 +95,18 @@ export default function Inventory() {
 
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
         {filtered.map((bottle) => (
-          <BottleCard key={bottle.id} bottle={bottle} onUpdate={refetch} />
+          <div key={bottle.id} id={`bottle-${bottle.id}`} className="rounded-xl">
+            <BottleCard bottle={bottle} onUpdate={refetch} />
+          </div>
         ))}
       </div>
 
-      <AddBottleModal open={showAdd} onClose={() => setShowAdd(false)} onCreated={refetch} />
+      <IngredientPicker
+        open={showAdd}
+        bottles={bottles}
+        onClose={() => setShowAdd(false)}
+        onCreated={refetch}
+      />
     </div>
   );
 }

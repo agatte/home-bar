@@ -42,9 +42,17 @@ async def list_ingredients(
 
 
 @router.get("/tree")
-async def get_tree(session: AsyncSession = Depends(get_session)) -> dict:
-    """Return the full ingredient hierarchy as a nested tree."""
-    tree = await ingredient_service.get_tree(session)
+async def get_tree(
+    only_in_recipes: bool = Query(
+        False, description="Limit tree to ingredients referenced by at least one recipe"
+    ),
+    session: AsyncSession = Depends(get_session),
+) -> dict:
+    """Return the ingredient hierarchy as a nested tree."""
+    if only_in_recipes:
+        tree = await ingredient_service.get_recipe_referenced_tree(session)
+    else:
+        tree = await ingredient_service.get_tree(session)
     return {"tree": tree}
 
 

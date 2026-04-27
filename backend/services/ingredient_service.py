@@ -5,7 +5,7 @@ from typing import Optional
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from backend.models import Ingredient, IngredientSubstitution
+from backend.models import Ingredient, IngredientSubstitution, RecipeIngredient
 
 logger = logging.getLogger("home_bar.ingredients")
 
@@ -40,6 +40,33 @@ async def get_tree(session: AsyncSession) -> list[dict]:
     """Build the full ingredient hierarchy as nested dicts."""
     all_ingredients = await get_all(session)
     return _build_tree(all_ingredients)
+
+
+async def get_recipe_referenced_tree(session: AsyncSession) -> list[dict]:
+    """Tree limited to ingredients referenced by recipes (and their ancestors).
+
+    Any ingredient directly used in a recipe is kept; ancestor nodes are kept
+    too so the path from root to a referenced ingredient stays connected.
+    """
+    all_ingredients = await get_all(session)
+    id_to_ing = {ing.id: ing for ing in all_ingredients}
+
+    used_result = await session.execute(
+        select(RecipeIngredient.ingredient_id).distinct()
+    )
+    used_ids = {row[0] for row in used_result.all() if row[0] is not None}
+
+    keep_ids: set[int] = set()
+    for ing_id in used_ids:
+        current = id_to_ing.get(ing_id)
+        while current is not None and current.id not in keep_ids:
+            keep_ids.add(current.id)
+            if current.parent_id is None:
+                break
+            current = id_to_ing.get(current.parent_id)
+
+    filtered = [ing for ing in all_ingredients if ing.id in keep_ids]
+    return _build_tree(filtered)
 
 
 def _build_tree(ingredients: list[Ingredient]) -> list[dict]:
