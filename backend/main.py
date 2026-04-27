@@ -14,6 +14,7 @@ from backend.api.routes.health import router as health_router
 from backend.api.routes.ingredients import router as ingredients_router
 from backend.api.routes.orders import router as orders_router
 from backend.api.routes.party import router as party_router
+from backend.api.routes.preferences import router as preferences_router
 from backend.api.routes.recipes import router as recipes_router
 from backend.api.routes.seed import router as seed_router
 from backend.api.routes.suggestions import router as suggestions_router
@@ -87,6 +88,7 @@ app.include_router(seed_router)
 app.include_router(suggestions_router)
 app.include_router(party_router)
 app.include_router(orders_router)
+app.include_router(preferences_router)
 
 # --- SPA fallback (must come last) ---
 if FRONTEND_DIST.exists():

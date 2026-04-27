@@ -83,7 +83,7 @@ export interface RecipeSuggestion {
 export interface IngredientAvailability {
   ingredient_id: number;
   ingredient_name: string;
-  status: 'have' | 'substitute' | 'missing' | 'optional';
+  status: 'have' | 'substitute' | 'missing' | 'optional' | 'rare' | 'ignored';
   substitute_name: string | null;
   substitute_notes: string | null;
   is_garnish: boolean;

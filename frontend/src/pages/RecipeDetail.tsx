@@ -35,12 +35,17 @@ export default function RecipeDetail() {
   const [servings, setServings] = useState(1);
 
   // Fetch availability and similar recipes once we have the recipe ID
-  const { data: availability } = useApi<RecipeAvailability>(
+  const { data: availability, refetch: refetchAvailability } = useApi<RecipeAvailability>(
     recipe ? `/api/recipes/${recipe.id}/availability` : ''
   );
   const { data: similarData } = useApi<{ recipes: SimilarRecipe[] }>(
     recipe ? `/api/recipes/${recipe.id}/similar` : ''
   );
+
+  const handleIgnoreIngredient = async (ingredientId: number) => {
+    await api.post('/api/preferences/ignored', { ingredient_id: ingredientId });
+    refetchAvailability();
+  };
 
   const toggleFavorite = async () => {
     if (!recipe) return;
@@ -190,26 +195,53 @@ export default function RecipeDetail() {
               {nonGarnish.map((ri) => {
                 const scaledAmount = ri.amount != null ? ri.amount * servings : null;
                 const avail = availMap.get(ri.ingredient_id);
-                const statusDot = avail
-                  ? avail.status === 'have' ? 'bg-emerald-400' : avail.status === 'substitute' ? 'bg-amber-400' : 'bg-red-400'
+                const statusDot =
+                  avail?.status === 'have' ? 'bg-emerald-400'
+                  : avail?.status === 'substitute' ? 'bg-amber-400'
+                  : avail?.status === 'rare' ? 'bg-stone-500'
+                  : avail?.status === 'ignored' ? 'bg-stone-600'
+                  : avail?.status === 'missing' ? 'bg-red-400'
                   : '';
+                const dimmed = avail?.status === 'rare' || avail?.status === 'ignored';
 
                 return (
                   <li key={ri.id} className="flex items-center justify-between py-3 border-b border-[var(--border-subtle)] last:border-0">
                     <div className="flex items-center gap-2.5 min-w-0">
                       {avail && <span className={`w-2 h-2 rounded-full shrink-0 ${statusDot}`}
-                        title={avail.status === 'substitute' ? `Use ${avail.substitute_name}` : avail.status} />}
+                        title={
+                          avail.status === 'substitute' ? `Use ${avail.substitute_name}`
+                          : avail.status === 'rare' ? 'Rarely used — usually omitted'
+                          : avail.status === 'ignored' ? 'On your ignore list'
+                          : avail.status
+                        } />}
                       <div className="min-w-0">
-                        <span className="text-sm text-[var(--text-primary)]">{ri.ingredient_name}</span>
+                        <span className={`text-sm ${dimmed ? 'text-[var(--text-muted)] line-through decoration-stone-600' : 'text-[var(--text-primary)]'}`}>
+                          {ri.ingredient_name}
+                        </span>
                         {avail?.status === 'substitute' && avail.substitute_name && (
                           <p className="text-xs text-amber-400/70 mt-0.5">
                             Use {avail.substitute_name}
                             {avail.substitute_notes && <span className="text-[var(--text-muted)]"> — {avail.substitute_notes}</span>}
                           </p>
                         )}
+                        {avail?.status === 'rare' && (
+                          <p className="text-xs text-[var(--text-muted)] italic mt-0.5">Rarely used — usually omitted</p>
+                        )}
+                        {avail?.status === 'ignored' && (
+                          <p className="text-xs text-[var(--text-muted)] italic mt-0.5">On your ignore list</p>
+                        )}
+                        {avail?.status === 'missing' && (
+                          <button
+                            onClick={() => handleIgnoreIngredient(ri.ingredient_id)}
+                            className="text-[10px] text-[var(--text-muted)] hover:text-[var(--text-secondary)] underline underline-offset-2 mt-0.5 cursor-pointer"
+                            title="Treat as optional in all recipes"
+                          >
+                            ignore for me
+                          </button>
+                        )}
                       </div>
                     </div>
-                    <span className="text-sm font-mono ml-4 shrink-0"
+                    <span className={`text-sm font-mono ml-4 shrink-0 ${dimmed ? 'opacity-50' : ''}`}
                       style={{ color: accentColor || 'var(--gold)' }}>
                       {scaledAmount != null && formatAmount(scaledAmount)}
                       {ri.unit && <span className="text-[var(--text-muted)] ml-1 text-xs">{ri.unit}</span>}

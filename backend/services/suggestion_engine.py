@@ -4,7 +4,7 @@ import random
 from datetime import date
 from typing import Optional
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
@@ -16,8 +16,15 @@ from backend.models import (
     Recipe,
     RecipeIngredient,
 )
+from backend.services import preferences_service
 
 COCKTAIL_OF_DAY_KEY = "cocktail_of_the_day"
+
+# Ingredients used by ≤ this many recipes are auto-treated as effectively-optional
+# in match scoring. Default 2 of 446 recipes ≈ 0.5% — captures the long tail of
+# obscure imports (Asafoetida, Caramel coloring) while leaving genuinely useful
+# rarities (Lillet Blanc, Chartreuse) untouched once they're used by 3+ recipes.
+RARE_THRESHOLD = 2
 
 logger = logging.getLogger("home_bar.suggestions")
 
@@ -90,6 +97,77 @@ async def build_inventory_ingredient_set(session: AsyncSession) -> set[int]:
     return inventory_set
 
 
+async def get_ingredient_usage(session: AsyncSession) -> dict[int, int]:
+    """Return {ingredient_id: distinct_recipe_count} for all referenced ingredients."""
+    result = await session.execute(
+        select(
+            RecipeIngredient.ingredient_id,
+            func.count(func.distinct(RecipeIngredient.recipe_id)),
+        ).group_by(RecipeIngredient.ingredient_id)
+    )
+    return {row[0]: row[1] for row in result.all()}
+
+
+def _resolve_ingredient_status(
+    ingredient_id: int,
+    *,
+    inventory_set: set[int],
+    sub_map: dict[int, list[dict]],
+    all_ings: dict[int, Ingredient],
+    usage_map: dict[int, int],
+    ignored_ids: set[int],
+    rare_threshold: int = RARE_THRESHOLD,
+) -> tuple[str, Optional[str], Optional[str]]:
+    """Resolve a single recipe ingredient's status against inventory + rules.
+
+    Returns (status, substitute_name, substitute_notes).
+    Status precedence: have → substitute (parent-class) → substitute (table)
+                     → ignored → rare → missing.
+    """
+    # 1. Direct match (covers "have child, recipe wants parent" because inventory_set
+    #    already includes ancestors of stocked bottles up to root)
+    if ingredient_id in inventory_set:
+        return ("have", None, None)
+
+    # 2. Parent-class substitution: walk the recipe ingredient's ancestors.
+    #    "Have generic Brandy, recipe needs Apricot Brandy" → match as substitute.
+    current = all_ings.get(ingredient_id)
+    while current and current.parent_id:
+        if current.parent_id in inventory_set:
+            parent = all_ings.get(current.parent_id)
+            parent_name = parent.name if parent else "parent category"
+            ing_name = (
+                all_ings[ingredient_id].name if ingredient_id in all_ings else "this"
+            )
+            return (
+                "substitute",
+                parent_name,
+                f"Your {parent_name} works in place of {ing_name}",
+            )
+        current = all_ings.get(current.parent_id)
+
+    # 3. Explicit substitution table (Cointreau↔Triple Sec etc.)
+    for sub_entry in sub_map.get(ingredient_id, []):
+        sub_id = sub_entry["substitute_id"]
+        if sub_id in inventory_set:
+            return ("substitute", sub_entry["name"], sub_entry.get("notes"))
+        sub_current = all_ings.get(sub_id)
+        while sub_current and sub_current.parent_id:
+            if sub_current.parent_id in inventory_set:
+                return ("substitute", sub_entry["name"], sub_entry.get("notes"))
+            sub_current = all_ings.get(sub_current.parent_id)
+
+    # 4. User-ignored — treat as effectively optional, but tag for UI
+    if ingredient_id in ignored_ids:
+        return ("ignored", None, None)
+
+    # 5. Rare — used by ≤ rare_threshold recipes, treat as effectively optional
+    if usage_map.get(ingredient_id, 0) <= rare_threshold:
+        return ("rare", None, None)
+
+    return ("missing", None, None)
+
+
 async def build_substitution_map(
     session: AsyncSession,
 ) -> dict[int, list[dict]]:
@@ -126,6 +204,7 @@ async def build_substitution_map(
 async def get_makeable_recipe_ids(
     session: AsyncSession,
     max_missing: int = 0,
+    rare_threshold: int = RARE_THRESHOLD,
 ) -> set[int]:
     """Return IDs of recipes makeable with current inventory.
 
@@ -135,6 +214,8 @@ async def get_makeable_recipe_ids(
     inventory_set = await build_inventory_ingredient_set(session)
     sub_map = await build_substitution_map(session)
     all_ings = await _load_all_ingredients(session)
+    usage_map = await get_ingredient_usage(session)
+    ignored_ids = await preferences_service.get_ignored_ingredient_ids(session)
 
     result = await session.execute(
         select(Recipe).options(selectinload(Recipe.ingredients))
@@ -156,40 +237,16 @@ async def get_makeable_recipe_ids(
             if truly_missing > max_missing:
                 break  # Early exit — already over threshold
 
-            ing_id = ri.ingredient_id
-
-            # Direct match
-            if ing_id in inventory_set:
-                continue
-
-            # Ancestor match
-            ancestor_match = False
-            current = all_ings.get(ing_id)
-            while current and current.parent_id:
-                if current.parent_id in inventory_set:
-                    ancestor_match = True
-                    break
-                current = all_ings.get(current.parent_id)
-            if ancestor_match:
-                continue
-
-            # Substitution match
-            has_sub = False
-            for sub_entry in sub_map.get(ing_id, []):
-                sub_id = sub_entry["substitute_id"]
-                if sub_id in inventory_set:
-                    has_sub = True
-                    break
-                sub_current = all_ings.get(sub_id)
-                while sub_current and sub_current.parent_id:
-                    if sub_current.parent_id in inventory_set:
-                        has_sub = True
-                        break
-                    sub_current = all_ings.get(sub_current.parent_id)
-                if has_sub:
-                    break
-
-            if not has_sub:
+            status, _, _ = _resolve_ingredient_status(
+                ri.ingredient_id,
+                inventory_set=inventory_set,
+                sub_map=sub_map,
+                all_ings=all_ings,
+                usage_map=usage_map,
+                ignored_ids=ignored_ids,
+                rare_threshold=rare_threshold,
+            )
+            if status == "missing":
                 truly_missing += 1
 
         if truly_missing <= max_missing:
@@ -201,17 +258,23 @@ async def get_makeable_recipe_ids(
 async def get_suggestions(
     session: AsyncSession,
     max_missing: int = 0,
+    rare_threshold: int = RARE_THRESHOLD,
 ) -> list[dict]:
     """Get recipes ranked by how makeable they are with current inventory.
 
     Args:
-        max_missing: Maximum number of missing ingredients (0 = exact match only).
+        max_missing: Maximum number of truly-missing ingredients (0 = exact match only).
+            'rare' and 'ignored' ingredients are treated as effectively-optional and
+            don't count toward this number.
+        rare_threshold: Ingredients used by ≤ this number of recipes are auto-skipped.
 
     Returns list of dicts with recipe info + ingredient availability breakdown.
     """
     inventory_set = await build_inventory_ingredient_set(session)
     sub_map = await build_substitution_map(session)
     all_ings = await _load_all_ingredients(session)
+    usage_map = await get_ingredient_usage(session)
+    ignored_ids = await preferences_service.get_ignored_ingredient_ids(session)
 
     # Load all recipes with their ingredients in one query
     result = await session.execute(
@@ -231,57 +294,39 @@ async def get_suggestions(
             continue
 
         matched = 0
+        truly_missing_count = 0
+        rare_required_count = 0
         missing: list[dict] = []
+        total_required = 0
 
         for ri in required:
             ing_id = ri.ingredient_id
+            status, sub_name, sub_notes = _resolve_ingredient_status(
+                ing_id,
+                inventory_set=inventory_set,
+                sub_map=sub_map,
+                all_ings=all_ings,
+                usage_map=usage_map,
+                ignored_ids=ignored_ids,
+                rare_threshold=rare_threshold,
+            )
 
-            # Check direct match (ingredient or any ancestor is in inventory)
-            if ing_id in inventory_set:
-                matched += 1
+            # 'rare' and 'ignored' are effectively optional — skip them from the
+            # required count so they don't drag the recipe toward "unmakeable",
+            # but track rare for down-rank scoring.
+            if status == "ignored":
+                continue
+            if status == "rare":
+                rare_required_count += 1
                 continue
 
-            # Check if any ancestor of this ingredient is in inventory
-            ancestor_match = False
-            current = all_ings.get(ing_id)
-            while current and current.parent_id:
-                if current.parent_id in inventory_set:
-                    ancestor_match = True
-                    break
-                current = all_ings.get(current.parent_id)
+            total_required += 1
+            ing_name = all_ings[ing_id].name if ing_id in all_ings else "Unknown"
 
-            if ancestor_match:
+            if status == "have":
                 matched += 1
-                continue
-
-            # Check substitutions — do I have a substitute for this ingredient?
-            has_sub = False
-            sub_name = None
-            sub_notes = None
-            for sub_entry in sub_map.get(ing_id, []):
-                # Check if the substitute (or any of its ancestors) is in inventory
-                sub_id = sub_entry["substitute_id"]
-                if sub_id in inventory_set:
-                    has_sub = True
-                    sub_name = sub_entry["name"]
-                    sub_notes = sub_entry["notes"]
-                    break
-                # Also check ancestors of the substitute
-                sub_current = all_ings.get(sub_id)
-                while sub_current and sub_current.parent_id:
-                    if sub_current.parent_id in inventory_set:
-                        has_sub = True
-                        sub_name = sub_entry["name"]
-                        sub_notes = sub_entry["notes"]
-                        break
-                    sub_current = all_ings.get(sub_current.parent_id)
-                if has_sub:
-                    break
-
-            if has_sub:
+            elif status == "substitute":
                 matched += 1
-                # Still note it as a substitution for display
-                ing_name = all_ings[ing_id].name if ing_id in all_ings else "Unknown"
                 missing.append({
                     "ingredient_id": ing_id,
                     "ingredient_name": ing_name,
@@ -289,35 +334,33 @@ async def get_suggestions(
                     "substitute_name": sub_name,
                     "substitute_notes": sub_notes,
                 })
-                continue
+            else:  # "missing"
+                truly_missing_count += 1
+                missing.append({
+                    "ingredient_id": ing_id,
+                    "ingredient_name": ing_name,
+                    "has_substitute": False,
+                    "substitute_name": None,
+                    "substitute_notes": None,
+                })
 
-            # Truly missing
-            ing_name = all_ings[ing_id].name if ing_id in all_ings else "Unknown"
-            missing.append({
-                "ingredient_id": ing_id,
-                "ingredient_name": ing_name,
-                "has_substitute": False,
-                "substitute_name": None,
-                "substitute_notes": None,
-            })
-
-        truly_missing = [m for m in missing if not m["has_substitute"]]
-
-        if len(truly_missing) > max_missing:
+        if truly_missing_count > max_missing:
             continue
 
-        total_required = len(required)
         suggestions.append({
             "recipe": _recipe_summary(recipe),
             "matched_count": matched,
             "total_required": total_required,
             "missing_ingredients": missing,
-            "truly_missing_count": len(truly_missing),
+            "truly_missing_count": truly_missing_count,
+            "rare_required_count": rare_required_count,
         })
 
-    # Sort: fully makeable first, then fewest missing, then highest match %
+    # Sort: fewest missing first, then fewest rare deps (down-rank junk recipes),
+    # then highest match ratio, then alphabetical.
     suggestions.sort(key=lambda s: (
         s["truly_missing_count"],
+        s["rare_required_count"],
         -s["matched_count"] / max(s["total_required"], 1),
         s["recipe"]["name"],
     ))
@@ -390,21 +433,27 @@ async def get_cocktail_of_the_day(session: AsyncSession) -> Optional[dict]:
     return _recipe_summary(pick)
 
 
-async def get_shopping_list(session: AsyncSession) -> list[dict]:
+async def get_shopping_list(
+    session: AsyncSession,
+    rare_threshold: int = RARE_THRESHOLD,
+) -> list[dict]:
     """Return ingredients ranked by how many recipes they'd unlock if purchased.
 
-    Only counts recipes that are exactly 1 ingredient away from being makeable.
+    Only counts recipes whose only truly-missing ingredient is the one in question
+    — rare and ignored ingredients are effectively-have for this calculation, so
+    we don't recommend buying things you'd auto-skip anyway.
     """
     inventory_set = await build_inventory_ingredient_set(session)
     sub_map = await build_substitution_map(session)
     all_ings = await _load_all_ingredients(session)
+    usage_map = await get_ingredient_usage(session)
+    ignored_ids = await preferences_service.get_ignored_ingredient_ids(session)
 
     result = await session.execute(
         select(Recipe).options(selectinload(Recipe.ingredients))
     )
     recipes = result.scalars().all()
 
-    # Track: ingredient_id -> list of recipe names it would unlock
     unlock_map: dict[int, list[str]] = {}
 
     for recipe in recipes:
@@ -415,31 +464,22 @@ async def get_shopping_list(session: AsyncSession) -> list[dict]:
 
         missing_ids: list[int] = []
         for ri in required:
-            ing_id = ri.ingredient_id
-            # Check direct match + ancestors
-            found = ing_id in inventory_set
-            if not found:
-                current = all_ings.get(ing_id)
-                while current and current.parent_id:
-                    if current.parent_id in inventory_set:
-                        found = True
-                        break
-                    current = all_ings.get(current.parent_id)
-            if not found:
-                # Check substitutions
-                for sub_entry in sub_map.get(ing_id, []):
-                    if sub_entry["substitute_id"] in inventory_set:
-                        found = True
-                        break
-            if not found:
-                missing_ids.append(ing_id)
+            status, _, _ = _resolve_ingredient_status(
+                ri.ingredient_id,
+                inventory_set=inventory_set,
+                sub_map=sub_map,
+                all_ings=all_ings,
+                usage_map=usage_map,
+                ignored_ids=ignored_ids,
+                rare_threshold=rare_threshold,
+            )
+            if status == "missing":
+                missing_ids.append(ri.ingredient_id)
 
-        # Only count recipes missing exactly 1 ingredient
+        # Only count recipes that are 1 truly-missing ingredient away from makeable
         if len(missing_ids) == 1:
-            missing_id = missing_ids[0]
-            unlock_map.setdefault(missing_id, []).append(recipe.name)
+            unlock_map.setdefault(missing_ids[0], []).append(recipe.name)
 
-    # Build sorted list
     items = []
     for ing_id, recipe_names in unlock_map.items():
         ing = all_ings.get(ing_id)
@@ -456,12 +496,21 @@ async def get_shopping_list(session: AsyncSession) -> list[dict]:
 
 
 async def get_recipe_availability(
-    session: AsyncSession, recipe_id: int
+    session: AsyncSession,
+    recipe_id: int,
+    rare_threshold: int = RARE_THRESHOLD,
 ) -> Optional[dict]:
-    """Check ingredient availability for a single recipe against current inventory."""
+    """Check ingredient availability for a single recipe against current inventory.
+
+    Status values: 'have' | 'substitute' | 'rare' | 'ignored' | 'missing' | 'optional'.
+    'rare' and 'ignored' are treated as effectively-optional for makeability totals
+    but kept in the ingredients list so the UI can render appropriate hints.
+    """
     inventory_set = await build_inventory_ingredient_set(session)
     sub_map = await build_substitution_map(session)
     all_ings = await _load_all_ingredients(session)
+    usage_map = await get_ingredient_usage(session)
+    ignored_ids = await preferences_service.get_ignored_ingredient_ids(session)
 
     result = await session.execute(
         select(Recipe).options(selectinload(Recipe.ingredients))
@@ -475,82 +524,46 @@ async def get_recipe_availability(
     for ri in (recipe.ingredients or []):
         ing_id = ri.ingredient_id
         ing_name = all_ings[ing_id].name if ing_id in all_ings else "Unknown"
-        is_garnish = ri.is_garnish
-        is_optional = ri.is_optional
 
-        if is_garnish or is_optional:
+        if ri.is_garnish or ri.is_optional:
             ingredients_status.append({
                 "ingredient_id": ing_id,
                 "ingredient_name": ing_name,
                 "status": "optional",
                 "substitute_name": None,
                 "substitute_notes": None,
-                "is_garnish": is_garnish,
-                "is_optional": is_optional,
+                "is_garnish": ri.is_garnish,
+                "is_optional": ri.is_optional,
             })
             continue
 
-        # Check direct match + ancestors
-        found = ing_id in inventory_set
-        if not found:
-            current = all_ings.get(ing_id)
-            while current and current.parent_id:
-                if current.parent_id in inventory_set:
-                    found = True
-                    break
-                current = all_ings.get(current.parent_id)
-
-        if found:
-            ingredients_status.append({
-                "ingredient_id": ing_id,
-                "ingredient_name": ing_name,
-                "status": "have",
-                "substitute_name": None,
-                "substitute_notes": None,
-                "is_garnish": False,
-                "is_optional": False,
-            })
-            continue
-
-        # Check substitutions
-        sub_name = None
-        sub_notes = None
-        has_sub = False
-        for sub_entry in sub_map.get(ing_id, []):
-            sub_id = sub_entry["substitute_id"]
-            if sub_id in inventory_set:
-                has_sub = True
-                sub_name = sub_entry["name"]
-                sub_notes = sub_entry.get("notes")
-                break
-            s_current = all_ings.get(sub_id)
-            while s_current and s_current.parent_id:
-                if s_current.parent_id in inventory_set:
-                    has_sub = True
-                    sub_name = sub_entry["name"]
-                    sub_notes = sub_entry.get("notes")
-                    break
-                s_current = all_ings.get(s_current.parent_id)
-            if has_sub:
-                break
-
+        status, sub_name, sub_notes = _resolve_ingredient_status(
+            ing_id,
+            inventory_set=inventory_set,
+            sub_map=sub_map,
+            all_ings=all_ings,
+            usage_map=usage_map,
+            ignored_ids=ignored_ids,
+            rare_threshold=rare_threshold,
+        )
         ingredients_status.append({
             "ingredient_id": ing_id,
             "ingredient_name": ing_name,
-            "status": "substitute" if has_sub else "missing",
+            "status": status,
             "substitute_name": sub_name,
             "substitute_notes": sub_notes,
             "is_garnish": False,
             "is_optional": False,
         })
 
-    required = [i for i in ingredients_status if i["status"] not in ("optional",)]
-    matched = sum(1 for i in required if i["status"] in ("have", "substitute"))
-    truly_missing = sum(1 for i in required if i["status"] == "missing")
+    # Counts: 'rare' / 'ignored' / 'optional' are effectively-optional for totals
+    counted = [i for i in ingredients_status if i["status"] in ("have", "substitute", "missing")]
+    matched = sum(1 for i in counted if i["status"] in ("have", "substitute"))
+    truly_missing = sum(1 for i in counted if i["status"] == "missing")
 
     return {
         "matched_count": matched,
-        "total_required": len(required),
+        "total_required": len(counted),
         "truly_missing_count": truly_missing,
         "ingredients": ingredients_status,
     }

@@ -261,6 +261,9 @@ export default function Settings() {
         {importError && <p className="mt-4 text-sm text-red-400">{importError}</p>}
       </div>
 
+      {/* IGNORED INGREDIENTS */}
+      <IgnoredIngredients />
+
       {/* ABOUT */}
       <div className="glass-card p-8">
         <h2 className="text-xs uppercase tracking-[0.2em] text-[var(--text-muted)] mb-5">About</h2>
@@ -270,6 +273,50 @@ export default function Settings() {
           ))}
         </dl>
       </div>
+    </div>
+  );
+}
+
+interface IgnoredIngredient {
+  id: number;
+  name: string;
+  category: string;
+  parent_id: number | null;
+}
+
+function IgnoredIngredients() {
+  const { data, refetch } = useApi<{ ingredients: IgnoredIngredient[]; count: number }>('/api/preferences/ignored');
+  const items = data?.ingredients || [];
+
+  const remove = async (id: number) => {
+    await api.delete(`/api/preferences/ignored/${id}`);
+    refetch();
+  };
+
+  return (
+    <div className="glass-card p-8 mb-6">
+      <h2 className="text-xs uppercase tracking-[0.2em] text-[var(--text-muted)] mb-3">Ignored Ingredients</h2>
+      <p className="text-sm text-[var(--text-muted)] mb-5">
+        Ingredients you'll never have. Recipes won't penalize you for missing these — they'll show as makeable. Add via the
+        "ignore for me" link next to a missing ingredient on any recipe.
+      </p>
+      {items.length === 0 ? (
+        <p className="text-xs text-[var(--text-muted)] italic">Nothing ignored yet.</p>
+      ) : (
+        <ul className="divide-y divide-[var(--border-subtle)]">
+          {items.map((ing) => (
+            <li key={ing.id} className="flex items-center justify-between py-2.5">
+              <span className="text-sm text-[var(--text-secondary)]">{ing.name}</span>
+              <button
+                onClick={() => remove(ing.id)}
+                className="text-xs text-[var(--text-muted)] hover:text-red-400 cursor-pointer"
+              >
+                un-ignore
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
     </div>
   );
 }
