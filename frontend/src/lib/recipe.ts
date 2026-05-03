@@ -18,6 +18,11 @@ const TO_OZ: Record<string, number> = {
   ml: 0.033814,
   part: 1.0,
   parts: 1.0,
+  tsp: 0.1667,
+  tbsp: 0.5,
+  tblsp: 0.5,
+  shot: 1.5,
+  jigger: 1.5,
 };
 
 export function convertToOz(
