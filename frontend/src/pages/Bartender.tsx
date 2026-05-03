@@ -4,7 +4,7 @@ import type { Order, Recipe } from '../types';
 import { usePolling } from '../hooks/usePolling';
 import { useApi } from '../hooks/useApi';
 import api from '../lib/api';
-import { formatAmount, parseSteps } from '../lib/recipe';
+import { formatAmount, convertToOz, parseSteps } from '../lib/recipe';
 import { detectTechnique } from '../lib/technique';
 import StepTimer from '../components/StepTimer';
 
@@ -176,17 +176,20 @@ export default function Bartender() {
               <div className="lg:col-span-2">
                 <h2 className="text-xs uppercase tracking-[0.25em] text-[var(--text-muted)] mb-4">Ingredients</h2>
                 <ul className="space-y-0 glass-card p-5">
-                  {(recipe.ingredients || []).filter(ri => !ri.is_garnish).map(ri => (
-                    <li key={ri.id} className="flex items-center justify-between py-3 border-b border-[var(--border-subtle)] last:border-0">
-                      <span className="text-[15px] text-[var(--text-primary)]">{ri.ingredient_name}</span>
-                      {ri.amount != null && (
-                        <span className="font-mono text-[15px] ml-4 shrink-0" style={{ color: accent }}>
-                          {formatAmount(ri.amount)}
-                          {ri.unit && <span className="text-[var(--text-muted)] text-xs ml-1">{ri.unit}</span>}
-                        </span>
-                      )}
-                    </li>
-                  ))}
+                  {(recipe.ingredients || []).filter(ri => !ri.is_garnish).map(ri => {
+                    const { amount, unit } = convertToOz(ri.amount, ri.unit);
+                    return (
+                      <li key={ri.id} className="flex items-center justify-between py-3 border-b border-[var(--border-subtle)] last:border-0">
+                        <span className="text-[15px] text-[var(--text-primary)]">{ri.ingredient_name}</span>
+                        {amount != null && (
+                          <span className="font-mono text-[15px] ml-4 shrink-0" style={{ color: accent }}>
+                            {formatAmount(amount)}
+                            {unit && <span className="text-[var(--text-muted)] text-xs ml-1">{unit}</span>}
+                          </span>
+                        )}
+                      </li>
+                    );
+                  })}
                 </ul>
                 {(recipe.ingredients || []).some(ri => ri.is_garnish) && (
                   <p className="mt-3 text-xs text-[var(--text-muted)]">

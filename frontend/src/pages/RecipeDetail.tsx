@@ -3,7 +3,7 @@ import { useParams, Link } from 'react-router-dom';
 import type { Recipe, RecipeAvailability, RecipeIngredient } from '../types';
 import { useApi } from '../hooks/useApi';
 import api from '../lib/api';
-import { formatAmount, parseSteps } from '../lib/recipe';
+import { formatAmount, convertToOz, parseSteps } from '../lib/recipe';
 
 function inferFlavorProfile(ingredients: RecipeIngredient[]): string[] {
   const tags: string[] = [];
@@ -193,7 +193,8 @@ export default function RecipeDetail() {
             <h2 className="text-xs uppercase tracking-[0.2em] text-[var(--text-muted)] mb-5">Ingredients</h2>
             <ul className="space-y-0">
               {nonGarnish.map((ri) => {
-                const scaledAmount = ri.amount != null ? ri.amount * servings : null;
+                const scaledRaw = ri.amount != null ? ri.amount * servings : null;
+                const { amount: scaledAmount, unit: displayUnit } = convertToOz(scaledRaw, ri.unit);
                 const avail = availMap.get(ri.ingredient_id);
                 const statusDot =
                   avail?.status === 'have' ? 'bg-emerald-400'
@@ -244,7 +245,7 @@ export default function RecipeDetail() {
                     <span className={`text-sm font-mono ml-4 shrink-0 ${dimmed ? 'opacity-50' : ''}`}
                       style={{ color: accentColor || 'var(--gold)' }}>
                       {scaledAmount != null && formatAmount(scaledAmount)}
-                      {ri.unit && <span className="text-[var(--text-muted)] ml-1 text-xs">{ri.unit}</span>}
+                      {displayUnit && <span className="text-[var(--text-muted)] ml-1 text-xs">{displayUnit}</span>}
                     </span>
                   </li>
                 );

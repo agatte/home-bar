@@ -13,6 +13,26 @@ export function formatAmount(amount: number): string {
   return amount.toFixed(1);
 }
 
+const TO_OZ: Record<string, number> = {
+  cl: 0.33814,
+  ml: 0.033814,
+  part: 1.0,
+  parts: 1.0,
+};
+
+export function convertToOz(
+  amount: number | null,
+  unit: string | null,
+): { amount: number | null; unit: string | null } {
+  if (amount == null || !unit) return { amount, unit };
+  const factor = TO_OZ[unit.toLowerCase()];
+  if (factor == null) return { amount, unit };
+  const oz = amount * factor;
+  let rounded = Math.round(oz * 4) / 4;
+  if (rounded === 0 && oz > 0) rounded = 0.25;
+  return { amount: rounded, unit: 'oz' };
+}
+
 export function parseSteps(instructions: string, ingredients: RecipeIngredient[]): string[] {
   if (!instructions) return [];
 
@@ -35,7 +55,8 @@ export function parseSteps(instructions: string, ingredients: RecipeIngredient[]
     if (isLayered) {
       steps.push('Layer ingredients in order from heaviest to lightest (syrups and liqueurs first, spirits last).');
       nonGarnish.forEach(ri => {
-        const amt = ri.amount != null ? `${formatAmount(ri.amount)} ${ri.unit || ''} `.trim() : '';
+        const { amount, unit } = convertToOz(ri.amount, ri.unit);
+        const amt = amount != null ? `${formatAmount(amount)} ${unit || ''} `.trim() : '';
         steps.push(`Pour ${amt}${amt ? ' ' : ''}${ri.ingredient_name} slowly over the back of a spoon.`);
       });
     } else if (isShaken) {
@@ -52,7 +73,8 @@ export function parseSteps(instructions: string, ingredients: RecipeIngredient[]
       steps.push('Strain into your glass.');
     } else {
       nonGarnish.forEach((ri, idx) => {
-        const amt = ri.amount != null ? `${formatAmount(ri.amount)} ${ri.unit || ''} `.trim() : '';
+        const { amount, unit } = convertToOz(ri.amount, ri.unit);
+        const amt = amount != null ? `${formatAmount(amount)} ${unit || ''} `.trim() : '';
         const verb = idx === 0 ? 'Pour' : 'Add';
         steps.push(`${verb} ${amt}${amt ? ' ' : ''}${ri.ingredient_name}.`);
       });
