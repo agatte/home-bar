@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import type { Bottle, Ingredient } from '../types';
 import { useApi } from '../hooks/useApi';
@@ -34,7 +34,7 @@ export default function Inventory() {
   const [group, setGroup] = useState<string>('All');
   const [editor, setEditor] = useState<Editor | null>(null);
   const [notice, setNotice] = useState('');
-  const choices = flatten(tree.data?.tree ?? []);
+  const choices = useMemo(() => flatten(tree.data?.tree ?? []), [tree.data]);
   const byId = new Map(choices.map(item => [item.id, item]));
   const bottles = stock.data?.bottles ?? [];
   const low = bottles.filter(isLow).sort((a, b) => a.current_amount_pct - b.current_amount_pct);
@@ -80,7 +80,7 @@ export default function Inventory() {
         <section className="min-w-0">
           <h2>On the shelf</h2>
           <label className="bar-search"><Icon name="search" />
-            <input type="search" placeholder="Search bottles, brands or ingredients" aria-label="Search my bar"
+            <input type="search" placeholder="Bottle, brand or ingredient" aria-label="Search my bar"
               value={search} onChange={e => setSearch(e.target.value)} />
           </label>
           <div className="bar-filters">

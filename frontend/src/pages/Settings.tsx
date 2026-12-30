@@ -105,7 +105,7 @@ export default function Settings() {
   };
 
   return (
-    <div className="max-w-2xl mx-auto">
+    <div className="bar-settings max-w-2xl mx-auto">
       <h1 className="text-4xl text-[var(--text-primary)] mb-10" style={{ fontFamily: "'Playfair Display', serif" }}>Settings</h1>
 
       {/* PARTY MODE */}

@@ -47,7 +47,9 @@
   .recipe-cover {width:100%;height:clamp(165px,55vw,310px);object-position:center 12%}
 }
 @media(max-width:760px) {
-  .taste-controls {display:grid;grid-template-columns:1.12fr 1fr 1fr;gap:5px}
+  .taste-controls {display:grid;grid-template-columns:minmax(126px,1.35fr) 1fr 1fr;gap:5px}
+  .taste-controls select {width:100%}
+  .bar-catalog .catalog-actions button {min-width:44px}
   .taste-controls :is(select,button),.catalog-actions button {font-size:13px;padding-inline:6px;min-width:0}
   .catalog-actions {gap:3px;justify-content:space-between}
   .drink-link {gap:10px}
@@ -64,6 +66,8 @@
   .recipe-gallery .bar-row {border-radius:14px}
 }
 @media(max-width:365px) {
+  .taste-controls {grid-template-columns:1fr 1fr}
+  .taste-controls select {grid-column:1/-1}
   .taste-controls :is(select,button),.catalog-actions button {padding-inline:2px;font-size:12px}
   .taste-controls button span {display:none}
 }

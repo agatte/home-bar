@@ -40,7 +40,7 @@
 .cancel-ticket,.timer-reset {min-height:46px;color:var(--text-muted);padding:0 6px;font-size:14px}
 .cancel-ticket:hover {color:#ffb2a1}
 .service-actions button:disabled {opacity:.55;cursor:default}
-.cancel-dialog {margin:auto;inset:0;width:min(420px,92vw);padding:26px;color:var(--text-primary);background:var(--bg-surface);border-radius:20px;border:1px solid var(--border)}
+.cancel-dialog {margin:auto;inset:0;width:min(420px,92vw);max-height:calc(100svh - 32px);overflow-y:auto;overscroll-behavior:contain;padding:26px;color:var(--text-primary);background:var(--bg-surface);border-radius:20px;border:1px solid var(--border)}
 .cancel-dialog::backdrop {background:#0b0811cc;backdrop-filter:blur(5px)}
 .cancel-dialog p {margin:12px 0}
 .cancel-dialog button {width:100%}

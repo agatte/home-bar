@@ -1,5 +1,12 @@
 # Development journal
 
+## 2026-12-30 · Release verification and phone feedback
+
+- Home Bar #2 and HomeHub #863 passed owner-run postflight. Initial hands-on review covered design and navigation, My Bar, Recipes and Discover. Hosting and planning remain untested by the owner.
+- Phone browser controls obscured removal at the bottom of a long item form. The local revision moves Remove into the sticky header, isolates scrolling, reserves space below Save and opens a separate confirmation. PWA installation is planned after mobile usability work.
+- Compact hosting and short-screen navigation leave more room for search. Rapid recipe searches share a short typing delay. Discover reuses unchanged drink rows. My Bar avoids rebuilding the ingredient tree for each keystroke. Run `python tests/browser/mobile_navigation.py` alongside the editor check to exercise nine synthetic routes at 320, 390, 740 and 844 pixels, list returns, active tabs and search.
+- Local checks passed for lint, build, 214 Python tests and four Node tests. Run `python tests/browser/bottle_editor.py` after building with Playwright and Edge available. Synthetic checks at widths 320, 390, 740 and 1366 covered viewport shrinkage, cancel, draft retention, error and retry. Physical browser bars, keyboard behavior and broader scrolling still need verification after release.
+
 ## 2026-12-30 · Coordinated release review
 
 Reviewed all six local design phases with synthetic data. End Party now confirms the open ticket count. Last Call and End Party reject actions from a previous session in the host UI. Settings preserves the tip handle between parties and gives larger touch targets. Moving to another recipe resets batch size. Failed ingredient preference and history reads no longer look like empty lists, and preference writes report failures.

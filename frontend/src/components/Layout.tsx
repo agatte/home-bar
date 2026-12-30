@@ -1,10 +1,11 @@
-import { Link, NavLink, Outlet } from 'react-router-dom';
+import { Link, NavLink, Outlet, useLocation } from 'react-router-dom';
 import { usePartyMode } from '../hooks/usePartyMode';
 import Icon from './Icon';
 import '../host.css';
 import '../discovery.css';
 
 export default function Layout() {
+  const { pathname } = useLocation();
   const party = usePartyMode();
   const counts = party.session?.order_counts;
   const open = (counts?.pending || 0) + (counts?.making || 0) + (counts?.ready || 0);
@@ -23,7 +24,11 @@ export default function Layout() {
           <Link className="brand" to="/suggestions"><Icon name="glass" />Home Bar</Link>
           <nav aria-label="Main">
             {links.map(([to, label, icon]) => (
-              <NavLink key={to} to={to}><Icon name={icon} />{label}</NavLink>
+              <NavLink key={to} to={to} onClick={event => {
+                if (pathname !== to || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+                event.preventDefault();
+                window.scrollTo(0, 0);
+              }}><Icon name={icon} />{label}</NavLink>
             ))}
           </nav>
           <Link className="bar-state" to={live ? '/orders' : party.error ? '/settings' : '/plan'}>
