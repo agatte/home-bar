@@ -29,7 +29,7 @@ The database is `data/home_bar.db` inside each installation. A root-level databa
 
 ## Host with HomeHub
 
-1. In Household → Home bar, enter the guest count and choose **Plan a party**. Or use **Host a party** in Home Bar. Adjust servings, review the shopping list, then **Save plan**. When ready, select **Start this menu**. Saving alone leaves ordering closed. Settings also offers a quick start.
+1. For a quick party, open **Settings → Party Mode**. Review **Ready to make** and tap **Start Party**. Customize only if you want a different selection. For a planned event, choose **Host a party** or send the guest count from HomeHub Household. Adjust servings, check shopping, **Save plan** and then **Start this menu**. Saving alone leaves ordering closed.
 2. In the signed-in HomeHub dashboard, open Household → Home bar → Start Social & open bar. Check the result. Existing lighting rules and optional music mappings apply. Play a Sonos favorite explicitly if desired.
 3. Choose Invite guests via Wi-Fi. Have each guest scan the Wi-Fi code, then their own one-use invitation. Generate a new invitation for each phone. Keep the direct Home Bar link on the trusted network.
 4. Guests can order, track their drink, and use the existing music and lighting controls. End Party closes ordering. Use HomeHub to change modes or end guest access separately.
@@ -42,7 +42,7 @@ Run `python -m ruff check backend tests --select F,I` and `python -m pytest -p n
 
 ## Release to the existing Linux host
 
-For the six-phase redesign use the [coordinated release checklist](docs/RELEASE.md). Run Home Bar first. Selecting Social before opening a curated menu can expose the entire catalogue to invited guests.
+For the six-phase redesign use the [coordinated release checklist](docs/RELEASE.md). Start a specific plan before Social. With the stock-based menu update, Social alone opens a menu from current inventory. Earlier releases could show the entire catalogue.
 
 1. Verify authorization, green checks, a clean server checkout and the intended `main` revision. Check `/api/status` and avoid interrupting a party. Record the old revision. Make and verify a private SQLite online backup outside the checkout.
 2. In the server checkout, fetch `origin main`, compare the tested revision to `origin/main` and fast-forward with `git merge --ff-only <tested-commit>`. Preserve the server's `.env` and data.

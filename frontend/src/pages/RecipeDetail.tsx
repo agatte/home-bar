@@ -26,9 +26,13 @@ function Drink({ slug }: { slug: string }) {
   const [servings, setServings] = useState(1);
 
   // Fetch availability and similar recipes once we have the recipe ID
-  const { data: availability, error: stockError, refetch: refetchAvailability } = useApi<RecipeAvailability>(
+  const { data: stock, loading: checking, error: stockError, refetch: refetchAvailability } = useApi<RecipeAvailability>(
     recipe ? `/api/recipes/${recipe.id}/availability?servings=${servings}` : ''
   );
+  // Keep the last row heights while the next batch is checked. Drink is keyed by slug.
+  const [previousStock, setPreviousStock] = useState<RecipeAvailability | null>(null);
+  if (stock && stock !== previousStock) setPreviousStock(stock);
+  const availability = checking ? previousStock : stock;
   const { data: similarData } = useApi<{ recipes: SimilarRecipe[] }>(
     recipe ? `/api/recipes/${recipe.id}/similar` : ''
   );
@@ -66,7 +70,7 @@ function Drink({ slug }: { slug: string }) {
     <div>
       {/* Subtle color tint from the drink */}
       {accentColor && (
-        <div className="fixed top-0 left-1/2 -translate-x-1/2 w-[800px] h-[400px] pointer-events-none z-0 opacity-30"
+        <div className="fixed top-0 left-1/2 -translate-x-1/2 w-full max-w-[800px] h-[400px] pointer-events-none z-0 opacity-30"
           style={{ background: `radial-gradient(ellipse, ${accentColor}15 0%, transparent 70%)` }} />
       )}
 
@@ -108,9 +112,11 @@ function Drink({ slug }: { slug: string }) {
             </p>
 
             {/* Availability summary */}
+            <div className="batch-status" role="status">
+            {checking && <span>Checking stock…</span>}
             {stockError && <p role="alert">Stock unavailable. <button className="bar-link" onClick={refetchAvailability}>Retry</button></p>}
-            {availability && (
-              <div className="mt-3 flex items-center gap-3">
+            {!checking && availability && (
+              <div className="flex items-center gap-3">
                 <div className="flex items-center gap-1.5">
                   <span className={`w-2 h-2 rounded-full ${
                     !needsReview ? 'bg-emerald-400' : 'bg-amber-400'
@@ -124,6 +130,7 @@ function Drink({ slug }: { slug: string }) {
                 </div>
               </div>
             )}
+            </div>
           </div>
 
           {/* Servings */}
@@ -143,12 +150,6 @@ function Drink({ slug }: { slug: string }) {
               >
                 +
               </button>
-              {servings > 1 && (
-                <span className="text-xs ml-1 px-2 py-0.5 rounded-full"
-                  style={{ background: `${accentColor || 'var(--gold)'}15`, color: accentColor || 'var(--gold)' }}>
-                  x{servings}
-                </span>
-              )}
             </div>
           </div>
         </div>
@@ -164,7 +165,7 @@ function Drink({ slug }: { slug: string }) {
             {ignoreState === 'failed' && <p role="alert">Couldn’t ignore that ingredient. Try again.</p>}
             {shopping.failure && <p role="alert">Shopping list update failed. Try again.</p>}
             {shopping.error && <button className="bar-link" onClick={shopping.refetch}>Shopping list unavailable · Retry</button>}
-            <ul className="space-y-0">
+            <ul className="space-y-0" aria-busy={checking} inert={checking}>
               {nonGarnish.map((ri) => {
                 const scaledRaw = ri.amount != null ? ri.amount * servings : null;
                 const { amount: scaledAmount, unit: displayUnit } = convertToOz(scaledRaw, ri.unit);
@@ -181,7 +182,7 @@ function Drink({ slug }: { slug: string }) {
 
                 return (
                   <li key={ri.id} className="flex items-center justify-between py-3 border-b border-[var(--border-subtle)] last:border-0">
-                    <div className="flex items-center gap-2.5 min-w-0">
+                    <div className="flex items-center gap-2.5 min-w-0 stock-line">
                       {avail && <span className={`w-2 h-2 rounded-full shrink-0 ${statusDot}`}
                         title={
                           avail.status === 'substitute' ? `Use ${avail.substitute_name}`

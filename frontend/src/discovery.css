@@ -39,6 +39,8 @@
 }
 .recipe-cover {width:300px;height:290px;object-position:center top}
 .batch-note {color:var(--gold);font-size:14px}
+.batch-status {display:flex;align-items:center;min-height:32px;margin-top:8px;font-size:12px;color:var(--text-muted)}
+ul[aria-busy=true] .stock-line {opacity:.65}
 .save-ingredient {font-size:13px;margin:2px 0 5px;padding:0 10px}
 .shopping-picks {border-radius:15px;border:1px solid var(--border);background:var(--bg-surface);margin:8px 0 20px;padding:16px 20px}
 .shopping-picks h3 {font-size:23px;margin-bottom:8px}

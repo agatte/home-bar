@@ -31,17 +31,23 @@
 .inventory [role=alert] {color:#ffb8ad;padding-block:10px}
 .empty-shelf {border-top:1px solid var(--border-subtle);padding-top:24px}
 .empty-shelf h3 {font-size:24px}
+html:has(.bottle-dialog:modal) {overscroll-behavior:none}
 html:has(dialog:modal) {overflow:hidden}
+.bottle-dialog[open] {display:flex;flex-direction:column}
 .bottle-dialog {
-  position:fixed;inset:0;margin:auto;width:min(94%,510px);max-height:92dvh;overscroll-behavior:contain;
+  --gutter:24px;position:fixed;inset:0;margin:auto;width:min(94%,510px);max-height:92dvh;overscroll-behavior:none;
   background:var(--bg-surface);border:1px solid var(--border);border-radius:22px;
-  color:var(--text-primary);padding:0 24px 20px;scrollbar-gutter:stable;color-scheme:dark;overflow-y:auto
+  color:var(--text-primary);padding:0;color-scheme:dark;overflow:hidden
 }
 .bottle-dialog::backdrop {background:#0d0810c9;backdrop-filter:blur(5px)}
 .bottle-dialog header {
-  display:flex;align-items:center;justify-content:space-between;gap:15px;padding:12px 0;
-  position:sticky;top:0;background:var(--bg-surface);border-bottom:1px solid var(--border-subtle);z-index:1
+  display:flex;align-items:center;justify-content:space-between;gap:15px;padding:16px var(--gutter);
+  flex:none;border-bottom:1px solid var(--border-subtle)
 }
+.editor-body {min-height:0;overflow:auto;overscroll-behavior:none;padding:6px var(--gutter) 18px}
+.bottle-dialog footer {flex:none;padding:16px var(--gutter) max(16px,env(safe-area-inset-bottom));border-top:1px solid var(--border-subtle)}
+.bottle-dialog footer .bar-btn {margin:0}
+.bottle-dialog footer [role=alert] {margin:0 0 10px}
 .bottle-dialog summary {cursor:pointer;color:var(--gold);font-size:17px;padding:13px 0;border-bottom:1px solid var(--border-subtle)}
 .ingredient-choice {width:100%;text-align:left;padding:12px 6px;border-bottom:1px solid var(--border-subtle)}
 .bottle-dialog fieldset>label,.editor-pair label {display:block;font-size:14px;margin:12px 0 0;color:var(--text-secondary)}
@@ -78,9 +84,9 @@ html:has(dialog:modal) {overflow:hidden}
   .inventory .bar-filters {display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}
   .inventory .bar-filters button {padding-inline:3px;font-size:13px;text-align:center}
   .shelf-item small {font-size:13px}
-  .bottle-dialog {padding:0 15px max(32px,env(safe-area-inset-bottom));max-height:calc(100svh - 32px);scrollbar-gutter:auto}
+  .bottle-dialog {--gutter:16px;max-height:calc(100svh - 32px)}
   .bottle-dialog::backdrop {backdrop-filter:none}
-  .bottle-dialog header {gap:10px;padding-block:8px}
+  .bottle-dialog header {gap:10px}
   .bottle-dialog h2 {font-size:23px}
   .stock-preset button {font-size:13px}
 }

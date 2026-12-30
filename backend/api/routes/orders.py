@@ -38,7 +38,7 @@ async def create_order(
         party = current["session"]
         if body.session_id is not None and body.session_id != party["id"]:
             raise HTTPException(409, "The party has changed. Reload the menu.")
-        if party["menu_recipe_ids"] and body.recipe_id not in party["menu_recipe_ids"]:
+        if party["menu_recipe_ids"] is not None and body.recipe_id not in party["menu_recipe_ids"]:
             raise HTTPException(409, "This drink is no longer on the menu.")
         try:
             return await order_service.create_order(

@@ -11,7 +11,7 @@ class TestPartyAPI:
 
     @patch("backend.services.home_hub_service.trigger_mode", new_callable=AsyncMock)
     @patch("backend.services.home_hub_service.play_playlist", new_callable=AsyncMock)
-    async def test_activate(self, mock_play, mock_mode, client):
+    async def test_activate(self, mock_play, mock_mode, client, stocked_drink):
         resp = await client.post("/api/party/activate", json={
             "name": "Test Party",
         })

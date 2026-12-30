@@ -3,12 +3,13 @@
 from pathlib import Path
 from urllib.parse import urlsplit
 
-from playwright.sync_api import sync_playwright
+from playwright.sync_api import expect, sync_playwright
 
 dist = Path(__file__).resolve().parents[2] / "frontend" / "dist"
 recipes = [
     dict(
         id=i,
+        ready=i <= 2,
         name="Lemonade" if i == 1 else f"Grapefruit and honey fizz {i}",
         slug=f"fizz-{i}",
         category="mocktail",
@@ -23,6 +24,7 @@ recipes = [
 ]
 data = dict(
     orders=[],
+    home_hub_available=True,
     truly_missing_count=0,
     active=False,
     items=[],
@@ -132,6 +134,46 @@ with sync_playwright() as pw:
     box.fill("fizz")
     p.locator(".drink-link").first.wait_for()
     assert len(searches) == 1 and "search=fizz" in searches[0], searches
+    assert box.evaluate(
+        "e=>getComputedStyle(e).outlineStyle==='none' && getComputedStyle(e.parentElement).outlineStyle==='solid'"
+    )
+    for width in (320, 390, 1366):
+        p.set_viewport_size(dict(width=width, height=740))
+        p.goto("http://bar.test/plan")
+        p.get_by_label("Party name").press("Enter")
+        for label in ["Guests", "Drinks per guest", "Find drinks"]:
+            expect(p.get_by_label(label, exact=True)).to_be_focused()
+            if label != "Find drinks":
+                p.keyboard.press("Enter")
+        p.goto("http://bar.test/settings")
+        expect(p.locator(".menu-options label")).to_have_count(2)
+        p.get_by_text("Customize menu").click()
+        expect(p.locator(".menu-options input:checked")).to_have_count(2)
+        p.get_by_text("Clear selection").click()
+        expect(p.get_by_role("button", name="Start Party")).to_be_disabled()
+        p.get_by_text("Use ready drinks").click()
+        tip = p.get_by_label("Tip username")
+        tip.fill("Example")
+        with p.expect_request("**/api/party/venmo") as req:
+            tip.press("Enter")
+        assert req.value.post_data_json == {"username": "Example"}
+        expect(p.locator(".glass-card .tip-feedback")).to_have_text("Saved")
+        p.goto("http://bar.test/recipes/fizz-1")
+        plus = p.get_by_label("More servings")
+        p.locator(".batch-status").get_by_text(
+            "No required ingredients listed"
+        ).wait_for()
+        plus.evaluate("e=>e.scrollIntoView({block:'center'})")
+        pos = plus.bounding_box()
+        held = []
+        p.route("**/availability?servings=2", lambda r: held.append(r))
+        plus.tap()
+        expect(p.locator(".batch-status")).to_have_text("Checking stock…")
+        assert plus.bounding_box() == pos
+        held[0].fulfill(json={"ingredients": [], "truly_missing_count": 1})
+        expect(p.locator(".batch-status")).to_contain_text("1 short for 2 servings")
+        assert plus.bounding_box() == pos
+        p.unroute("**/availability?servings=2")
     assert not errors, errors
     browser.close()
     print("Mobile routes, control sizes, list returns and bottom clearance passed.")

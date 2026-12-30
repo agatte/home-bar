@@ -29,6 +29,8 @@
 .planner section h3 {margin-top:12px}
 .plan-row {flex-wrap:wrap}
 .planner .supply {flex-wrap:nowrap}
+.plan-report {display:grid;gap:12px;grid-template-columns:minmax(0,1fr)}
+.plan-report[aria-busy=true] {opacity:.55}
 .planner .supply :is(b,button),.planner footer button {flex:none}
 .planner [role=alert] {color:#ffbbaa}
 @media(max-width:780px){

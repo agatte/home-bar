@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
 import type { Bottle } from '../types';
+import { nextField } from '../lib/nextField';
 import api from '../lib/api';
 
 type Choice = { id: number; name: string; root: string; path: string; group: string };
@@ -15,6 +16,7 @@ interface Props {
 
 export default function BottleEditor({ choices, bottle, refill, initialFilter, onClose, onSaved }: Props) {
   const dialog = useRef<HTMLDialogElement>(null);
+  const body = useRef<HTMLFormElement>(null);
   const keep = useRef<HTMLButtonElement>(null);
   const remove = useRef<HTMLButtonElement>(null);
   const previousScroll = useRef<number | null>(null);
@@ -41,14 +43,14 @@ export default function BottleEditor({ choices, bottle, refill, initialFilter, o
     if (archive) {
       keep.current?.focus();
     } else if (previousScroll.current !== null) {
-      dialog.current!.scrollTop = previousScroll.current;
+      body.current!.scrollTop = previousScroll.current;
       previousScroll.current = null;
       remove.current?.focus({ preventScroll: true });
     }
   }, [archive]);
 
   function confirmMode(active: boolean) {
-    if (active) previousScroll.current = dialog.current!.scrollTop;
+    if (active) previousScroll.current = body.current!.scrollTop;
     setError('');
     setArchive(active);
   }
@@ -102,13 +104,13 @@ export default function BottleEditor({ choices, bottle, refill, initialFilter, o
           <button type="button" autoFocus className="bar-link" disabled={busy} onClick={onClose}>Close</button>
         </>}
       </header>
-      {archive && bottle && <form onSubmit={submit}>
+      {archive && bottle && <form className="editor-body editor-confirm" onSubmit={submit}>
         <p>Remove <strong>{bottle.name}</strong> from active stock? Recipes will stay in your collection.</p>
         {error && <p role="alert">{error}</p>}
         <button ref={keep} type="button" className="bar-btn primary" disabled={busy} onClick={() => confirmMode(false)}>Keep item</button>
         <button className="bar-btn editor-remove" type="submit" disabled={busy}>{busy ? 'Removing…' : 'Confirm removal'}</button>
       </form>}
-      {choosing && <div>
+      {choosing && <div className="editor-body">
         <label className="bar-search">
           <input type="search" placeholder="Find an ingredient" aria-label="Find an ingredient"
             value={query} onChange={e => setQuery(e.target.value)} />
@@ -122,22 +124,21 @@ export default function BottleEditor({ choices, bottle, refill, initialFilter, o
               if (!name || name === selected?.name) setName(item.name);
               setIngredient(item.id);
               setChoosing(false);
-              dialog.current?.scrollTo(0, 0);
             }}>
               <strong>{item.name}</strong><small>{item.path}</small>
             </button>)}
         </details>)}
       </div>}
-      <form onSubmit={submit} hidden={choosing || archive}>
+      <form ref={body} id="bottle-fields" className="editor-body" onKeyDown={nextField} onSubmit={submit} hidden={choosing || archive}>
         <fieldset disabled={busy}>
-          <button className="ingredient-choice" type="button" onClick={() => { setChoosing(true); dialog.current?.scrollTo(0, 0); }}>
+          <button className="ingredient-choice" type="button" onClick={() => setChoosing(true)}>
             <strong>{selected?.path ?? bottle?.ingredient_name}</strong><small>Change ingredient ›</small>
           </button>
-          <label>Item name<input required value={name} onChange={e => setName(e.target.value)} /></label>
-          <label>Brand<input name="brand" defaultValue={bottle?.brand ?? ''} /></label>
+          <label>Item name<input enterKeyHint="next" required value={name} onChange={e => setName(e.target.value)} /></label>
+          <label>Brand<input enterKeyHint="next" name="brand" defaultValue={bottle?.brand ?? ''} /></label>
           <div className="editor-pair">
-            <label hidden={selected?.group === 'Garnishes'}>Size (ml)<input name="volume" type="number" required min={1} defaultValue={bottle?.volume_ml ?? 750} /></label>
-            <label>Low alert (%)<input name="threshold" type="number" required min={0} max={100} defaultValue={bottle?.low_stock_threshold ?? 20} /></label>
+            <label hidden={selected?.group === 'Garnishes'}>Size (ml)<input enterKeyHint="next" name="volume" type="number" required min={1} defaultValue={bottle?.volume_ml ?? 750} /></label>
+            <label>Low alert (%)<input enterKeyHint="next" name="threshold" type="number" required min={0} max={100} defaultValue={bottle?.low_stock_threshold ?? 20} /></label>
           </div>
           <label>Remaining · {percentage}%
             <input type="range" min="0" max="100" aria-label="Remaining stock" value={percentage}
@@ -148,10 +149,14 @@ export default function BottleEditor({ choices, bottle, refill, initialFilter, o
               onClick={() => setPercentage(n)}>{n === 0 ? 'Empty' : n === 100 ? 'Full' : n + '%'}</button>)}
           </div>
           <label>Notes<textarea name="notes" rows={2} defaultValue={bottle?.notes ?? ''} placeholder="Tasting notes or date opened" /></label>
-          {error && <p role="alert">{error}</p>}
-          <button className="bar-btn primary" type="submit">{busy ? 'Saving…' : bottle ? 'Save changes' : 'Add to My Bar'}</button>
         </fieldset>
       </form>
+      {!choosing && !archive && <footer>
+        {error && <p role="alert">{error}</p>}
+        <button className="bar-btn primary" type="submit" form="bottle-fields" disabled={busy}>
+          {busy ? 'Saving…' : bottle ? 'Save changes' : 'Add to My Bar'}
+        </button>
+      </footer>}
     </dialog>
   );
 }

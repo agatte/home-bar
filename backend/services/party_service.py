@@ -214,7 +214,7 @@ async def get_party_menu(session: AsyncSession, current: dict | None = None) -> 
     menu_ids = current["session"].get("menu_recipe_ids")
 
     query = select(Recipe)
-    if menu_ids:
+    if menu_ids is not None:
         query = query.where(Recipe.id.in_(menu_ids))
     query = query.order_by(Recipe.name)
 
