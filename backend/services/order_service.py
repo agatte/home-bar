@@ -175,6 +175,10 @@ async def _deduct_stock(session: AsyncSession, recipe_id: int) -> None:
     index = await inventory_service.stock_index(session)
     _, remaining = inventory_service.plan_pours(index, list(lines))
     for bottle, ml in remaining.items():
+        if bottle.stock_unit != "ml":
+            bottle.quantity = ml
+            bottle.current_amount_pct = 100 if ml > 0 else 0
+            continue
         bottle.remaining_ml = ml
         bottle.current_amount_pct = max(1, min(99, round(100 * ml / bottle.volume_ml))) if ml > 0 else 0
 

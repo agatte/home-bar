@@ -29,7 +29,9 @@ The standalone service runs on port 8001. HomeHub reads a summary and can reques
 ### Inventory Management
 - Bottle tracking with name, brand, ingredient type, volume, cost
 - Barcode lookup available through the Open Food Facts API route
-- Percentage-based stock slider (0-100%)
+- Choose On hand, Count, Weight (g) or Volume (ml) in My Bar. Sugar defaults to On hand and fresh fruit such as bananas defaults to Count. On hand skips depletion, shortage checks and shopping until archived or changed. Settings staples apply separately to every entry of that ingredient.
+- Count and weight record the remaining quantity directly. Use matching units for serving and planning, including partial items. Check mismatched units manually. Liquid stock keeps its percentage slider and bottle size.
+- Startup adds stock_unit and quantity to bottles, leaving old records in ml with their saved levels. No automatic conversion of past volumes to mass or count.
 - Low-stock alerts with per-bottle threshold
 - My Bar lists every active item separately, including multiple bottles of the same ingredient. The editor uses a searchable ingredient tree, bottle IDs, brand, size, notes, percentage presets and low-stock alerts. Desktop has a refill panel and mobile has a shortcut to low stock.
 - In the item editor, the header and Save stay visible and only the fields scroll. A separate removal confirmation names the item and focuses Keep item. Keeping it or pressing Escape returns to the draft without saving or removing anything.
@@ -56,13 +58,15 @@ The standalone service runs on port 8001. HomeHub reads a summary and can reques
 - Plain water (including hot or cold water) and ice are always available. Settings → Household staples can also include sugar, brown sugar, honey and salt. Show amounts in recipes, preserve any existing records and skip staples for planning, shopping, low stock and deductions. Specialty mixers still need stock.
 - Use explicit brand-to-style matches, ingredient ancestry, equivalent juice names with or without Fresh and a short list of aliases. Never match partial names. Generic alternatives and flavor changes need review.
 - Prefer a full original pour. When it runs short, a complete measured 1:1 simple syrup pour can use 2:1 rich syrup at 1/1.3562 of its volume or the reverse at 1.3562, following [Difford’s sweetness comparison](https://www.diffordsguide.com/encyclopedia/3593/cocktails/2-to-1-rich-sugar-syrup-versus-1-to-1-simple-syrup). The ratio is approximate. Show the adjustment in prep, count the selected syrup in planning and deduct that pour on service.
+- Measured alternatives use house estimates. Substitute bourbon for blended whiskey at the same volume. For juice-only lines allow 30 ml per lemon or 22.5 ml per lime. A teaspoon or small cube of sugar counts as about 4 g, with 1.6 ml of regular syrup per gram. Espresso for coffee and orange bitters for aromatic bitters require a manual check. Swaps stay off automatic menus.
+- On first startup after the upgrade, repair imported fractional juice quantities and required muddled ingredients. Skip custom recipes and preserve duplicate names. Add six house recipes through the existing importer, including a [Gold Rush](https://www.liquor.com/recipes/gold-rush/) with honey syrup mixed during prep.
 - Ingredient hierarchy seeded at startup
 
 ### Suggestion Engine ("What Can I Make?")
 - Hierarchy-aware inventory matching with ancestor traversal
 - Discover lists suggestions up to two ingredients short. The exact filters exclude substitutions and skipped requirements. All matches shows these with a review note. The host recipe list requests strict matching for Can Make. Existing API consumers retain the default tolerance rules.
 - The combined host layout uses desktop navigation and a phone bottom bar. Discover shows the live queue beside the index on desktop and a compact queue link above it on phones. The party shortcut opens the planner when closed and Orders when active.
-- Shopping maximizer: "Buy Dry Vermouth → unlock 12 recipes"
+- Almost ready and Discover shopping share a one-serving check. Count distinct missing ingredients including rare requirements. Exclude drinks with additional unresolved swaps or checks. Rank purchases by number of recipes and allow saving a suggestion.
 - Surprise me stays within the current Discover results. Stocked drinks rank first, with preference for starred recipes, shared flavor tags and less frequently served recipes. The feature highlights a ready unstarred drink with flavors from favorites, then an eligible daily pick, then the highest-ranked match. Drinks requiring review or missing ingredients are labeled.
 - Explicit shopping picks persist across devices in Home Bar. They stay separate from automatically suggested purchases. Checking one off does not change stock.
 - Batch scaling: +/- servings with scaled amounts
@@ -78,7 +82,7 @@ The standalone service runs on port 8001. HomeHub reads a summary and can reques
 
 ### Guest Ordering (Party Mode)
 - Settings and HomeHub Social default to a snapshot of drinks that pass the strict Can Make test at activation. This includes mocktails and requires enough stock for one serving of each drink considered independently. Optional ingredients and garnishes are excluded. Required manual quantities go to Check first. Stock is neither reserved nor continuously rechecked.
-- The host options endpoint groups drinks into Ready, With swaps, Check first and Missing and gives reasons per ingredient. Only Ready counts in the HomeHub summary and automatic party menu. Custom selection and saved plans can include other drinks. An empty selection, no eligible drinks on automatic start, or missing custom IDs leaves the bar closed. Both guest views and order creation honor the same selection. Existing sessions keep their original menu, including legacy unrestricted sessions.
+- The host options endpoint groups drinks into Ready, With swaps, Check first and Missing and marks one-ingredient gaps for Almost ready and gives reasons per ingredient. Only Ready counts in the HomeHub summary and automatic party menu. Custom selection and saved plans can include other drinks. An empty selection, no eligible drinks on automatic start, or missing custom IDs leaves the bar closed. Both guest views and order creation honor the same selection. Existing sessions keep their original menu, including legacy unrestricted sessions.
 - End Party shows a confirmation with the latest open ticket count. Confirmation closes all unfinished tickets. The host screen passes the displayed session ID for End Party and Last Call. The server rejects a different session under the lifecycle lock. Older callers without an ID retain their previous behavior.
 - Settings shows the saved tip handle even while closed. Closed menus and the HomeHub invitation projection omit its value.
 - Use HomeHub’s invitation and `/guest/bar` on isolated Wi-Fi. Music & lights stays in HomeHub. Returning to Bar restores the tab’s ticket through the gateway. The light menu uses local icons without fetching host photos.
@@ -115,7 +119,7 @@ The standalone service runs on port 8001. HomeHub reads a summary and can reques
 | Table | Purpose |
 |-------|---------|
 | `ingredients` | Hierarchical tree (self-referential parent_id) |
-| `bottles` | Physical inventory with stock percentage |
+| `bottles` | Physical inventory with tracking units, quantities and liquid levels |
 | `recipes` | Cocktail recipes with color_hex for lighting |
 | `recipe_ingredients` | Join table with structured amount + unit |
 | `ingredient_substitutions` | Substitution pairs with notes |

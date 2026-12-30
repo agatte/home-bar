@@ -72,6 +72,23 @@ async def get_recipe_referenced_tree(session: AsyncSession) -> list[dict]:
     return _build_tree(filtered)
 
 
+def suggested_unit(ingredient):
+    name = ingredient.name.strip().casefold()
+    if name in {"banana", "banana slices", "apple", "orange", "lemon", "lime", "pear",
+                "cherry", "pineapple", "grapefruit", "strawberry", "strawberries", "blueberries",
+                "raspberries", "olive", "whole egg", "egg", "egg yolk", "cucumber", "kiwi",
+                "mango", "peach", "watermelon", "avocado", "coconut", "sugar cube"}:
+        return "count"
+    if ingredient.category == "garnish" or name in {
+        "sugar", "salt", "honey", "brown sugar", "powdered sugar", "caster sugar", "mint",
+        "fresh mint", "basil", "black pepper", "cinnamon", "nutmeg", "ginger", "butter",
+        "chocolate", "cocoa powder", "cardamom", "ice", "cold water", "hot water", "water",
+        "pepper", "horseradish", "allspice", "baking soda", "cayenne pepper", "vanilla bean", "cloves", "coffee beans", "rosemary", "coriander", "cream of tartar",
+    }:
+        return "on_hand"
+    return "ml"
+
+
 def _build_tree(ingredients: list[Ingredient]) -> list[dict]:
     """Build nested tree from flat list of ingredients."""
     by_parent: dict[Optional[int], list[Ingredient]] = {}
@@ -83,6 +100,7 @@ def _build_tree(ingredients: list[Ingredient]) -> list[dict]:
             "id": ing.id,
             "name": ing.name,
             "category": ing.category,
+            "suggested_unit": suggested_unit(ing),
             "strength": ing.strength,
             "description": ing.description,
             "parent_id": ing.parent_id,

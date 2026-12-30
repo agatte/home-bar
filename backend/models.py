@@ -59,6 +59,8 @@ class Bottle(Base):
         Integer, ForeignKey("ingredients.id"), nullable=False
     )
     brand: Mapped[Optional[str]] = mapped_column(String(200), nullable=True)
+    stock_unit: Mapped[str] = mapped_column(String(12), default="ml", server_default="ml")
+    quantity: Mapped[Optional[float]] = mapped_column(Float, nullable=True)
     volume_ml: Mapped[int] = mapped_column(Integer, nullable=False, default=750)
     current_amount_pct: Mapped[int] = mapped_column(
         Integer, nullable=False, default=100

@@ -8,6 +8,9 @@ import api from '../lib/api';
 import { nextField } from '../lib/nextField';
 import { hostingUrl } from '../lib/hosting';
 
+type MenuGroup = Readiness | 'almost';
+const groupFor = (recipe: MenuOption) => recipe.one_away != null ? 'almost' : recipe.availability;
+
 export default function Settings() {
   const party = useOutletContext<ReturnType<typeof usePartyMode>>();
   const { data: recipesData, error: menuError, refetch: refreshMenu } =
@@ -22,8 +25,8 @@ export default function Settings() {
   // Party controls
   const [partyName, setPartyName] = useState('');
   const [custom, setCustom] = useState<Set<number> | null>(null);
-  const [group, setGroup] = useState<Readiness>('ready');
-  const groups = { ready: 'Ready', swap: 'With swaps', review: 'Check first', missing: 'Missing' };
+  const [group, setGroup] = useState<MenuGroup>('ready');
+  const groups = { ready: 'Ready', swap: 'With swaps', review: 'Check first', almost: 'Almost ready', missing: 'Missing' };
   const ready = allRecipes.filter(r => r.ready);
   const selectedRecipeIds = custom ?? new Set(ready.map(r => r.id));
   const [editedUsername, setVenmoUsername] = useState<string | null>(null);
@@ -55,6 +58,7 @@ export default function Settings() {
       await api.post(`/api/party/${action}`, body);
       if (action.startsWith('deactivate')) {
         setCustom(null);
+        setGroup('ready');
         setRecipeFilter('');
         setPartyName('');
         refreshMenu();
@@ -90,7 +94,7 @@ export default function Settings() {
     setCustom(next);
   };
 
-  const visibleRecipes = allRecipes.filter(r => r.availability === group &&
+  const visibleRecipes = allRecipes.filter(r => groupFor(r) === group &&
     r.name.toLowerCase().includes(recipeFilter.trim().toLowerCase()));
   const url = new URL('/menu', window.location.origin);
   if (['localhost', '127.0.0.1', '[::1]'].includes(url.hostname) && health?.local_ip) {
@@ -245,11 +249,12 @@ export default function Settings() {
                 : !recipesData ? <p>Checking stock…</p>
                 : <>
                   <div className="stock-groups" role="group" aria-label="Availability">
-                    {(Object.keys(groups) as Readiness[]).map(key =>
+                    {(Object.keys(groups) as MenuGroup[]).map(key =>
                       <button key={key} aria-pressed={key === group} onClick={() => setGroup(key)}>
-                        {groups[key]} · {allRecipes.filter(r => r.availability === key).length}
+                        {groups[key]} · {allRecipes.filter(r => groupFor(r) === key).length}
                       </button>)}
                   </div>
+                  {group === 'almost' && <p>One ingredient short for one serving. Check quantities after restocking. <Link className="bar-link" to="/inventory">Open My Bar →</Link></p>}
                   {!custom && group !== 'ready' && <p>These drinks are excluded. Choose Customize menu to add them.</p>}
                   {!ready.length && group === 'ready' && <p>No drinks ready. <Link className="bar-link" to="/inventory">Check My Bar →</Link></p>}
                   <label className="bar-search">
@@ -508,7 +513,7 @@ function Pantry({ onChange }: { onChange: () => void }) {
 
   return <section className="glass-card p-4 sm:p-8 mb-6">
     <h2 className="text-xs uppercase tracking-[0.2em] text-[var(--text-muted)] mb-3">Household staples</h2>
-    <p className="text-sm mb-3">Plain water, hot or cold, and ice are always available. Check any pantry items you also keep on hand. Staples stay in recipes and skip stock deductions and shopping lists.</p>
+    <p className="text-sm mb-3">Plain water, hot or cold, and ice are always available. Check other basics to keep them available without an inventory entry. Items marked On hand in My Bar already count separately. Uncheck a staple here before tracking its quantity.</p>
     {error ? <button className="bar-link" onClick={refetch}>Pantry unavailable · Retry</button> :
       <div className="grid sm:grid-cols-2">{data?.items.map(item =>
         <label key={item.name} className="flex gap-3 items-center min-h-11 cursor-pointer">

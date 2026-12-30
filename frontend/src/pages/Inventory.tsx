@@ -11,19 +11,21 @@ const groups = ['All', 'Bottles', 'Pantry', 'Fresh', 'Garnishes', 'Low stock'] a
 
 function flatten(nodes: Ingredient[], parents: string[] = []): Choice[] {
   return nodes.flatMap(node => {
-    const path = [...parents, node.name];
+    const fresh = node.suggested_unit === 'count' && node.name.toLowerCase() !== 'sugar cube' &&
+      (!parents.length || parents[0] === 'Condiments');
+    const path = fresh ? ['Fresh', node.name] : [...parents, node.name];
     const root = path[0];
     const group = ['Spirits', 'Liqueurs', 'Wines & Fortified'].includes(root) ||
       ['spirit', 'liqueur', 'wine'].includes(node.category) ? 'Bottles'
       : root === 'Garnishes' || node.category === 'garnish' ? 'Garnishes'
-      : root === 'Juices' || node.category === 'juice' || /\bfresh\b|\bcream\b|\begg\b/i.test(node.name) ? 'Fresh' : 'Pantry';
-    const choice = { id: node.id, name: node.name, path: path.join(' › '), group, root };
+      : fresh || root === 'Juices' || node.category === 'juice' || /\bfresh\b|\bcream\b|\begg\b/i.test(node.name) ? 'Fresh' : 'Pantry';
+    const choice = { unit: node.suggested_unit, id: node.id, name: node.name, path: path.join(' › '), group, root };
     return [...(parents.length || !node.children?.length ? [choice] : []), ...flatten(node.children ?? [], path)];
   });
 }
 
-type Choice = { id: number; name: string; path: string; root: string; group: string };
-const isLow = (b: Bottle) => !b.staple && b.current_amount_pct <= b.low_stock_threshold;
+type Choice = { unit?: Bottle['stock_unit']; id: number; name: string; path: string; root: string; group: string };
+const isLow = (b: Bottle) => !b.staple && (b.quantity != null ? b.quantity === 0 : b.current_amount_pct <= b.low_stock_threshold);
 type Editor = { bottle?: Bottle; refill?: boolean };
 
 export default function Inventory() {
@@ -73,7 +75,7 @@ export default function Inventory() {
           {!unavailable && (low.length ? low.slice(0, 4).map(b =>
             <button className="bar-job" key={b.id} onClick={() => open({ bottle: b, refill: true })}>
               <span className="flex-1"><strong>{b.name}</strong><small>#{b.id} · {b.ingredient_name}</small></span>
-              <span>{b.current_amount_pct}%</span><span>Refill ›</span>
+              <span>{b.quantity === 0 ? 'Empty' : b.current_amount_pct + '%'}</span><span>Refill ›</span>
             </button>) : <p>{bottles.length ? 'Everything is above its alert level.' : 'Your low-stock alerts will appear here.'}</p>)}
           <Link className="bar-btn" to="/suggestions">Discover drinks →</Link>
         </aside>
@@ -101,10 +103,12 @@ export default function Inventory() {
               <span className="bottle-mark" aria-hidden="true"><Icon name="bottle" /></span>
               <span className="min-w-0">
                 <span className="bar-name">{b.name}</span>
-                <small>{[b.brand, b.ingredient_name, garnish ? 'Garnish' : b.volume_ml + ' ml', '#' + b.id].filter(Boolean).join(' · ')}</small>
+                <small>{[b.brand, b.ingredient_name, b.stock_unit && b.stock_unit !== 'ml' ? null : garnish ? 'Garnish' : b.volume_ml + ' ml', '#' + b.id].filter(Boolean).join(' · ')}</small>
                 {item?.group === 'Fresh' && <small>Fresh</small>}
               </span>
-              {b.staple ? <strong className="stock-level">Staple</strong> : <span className={'stock-level' + (isLow(b) ? ' low' : '')}>
+              {b.staple ? <strong className="stock-level">{b.stock_unit === 'on_hand' ? 'On hand' : 'Staple'}</strong> :
+                b.quantity != null ? <strong className={'stock-level' + (isLow(b) ? ' low' : '')}>{b.quantity === 0 ? 'Empty' : Number(b.quantity.toFixed(2)) + (b.stock_unit === 'g' ? ' g' : ' left')}</strong> :
+                <span className={'stock-level' + (isLow(b) ? ' low' : '')}>
                 <strong>{pct === 0 ? 'Empty' : (isLow(b) ? 'Low · ' : '') + pct + '%'}</strong>
                 <span className="stock-track"><span style={{ width: pct + '%' }} /></span>
                 {!garnish && <small>≈ {Math.round(b.remaining_ml ?? pct * b.volume_ml / 100)} ml</small>}

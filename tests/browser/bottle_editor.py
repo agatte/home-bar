@@ -39,7 +39,11 @@ def exercise(browser, width, height):
             return r.fulfill(json={"bottles": [bottle] if not writes else []})
         if path == "api/ingredients/tree":
             return r.fulfill(
-                json={"tree": [{"id": 2, "name": "Gin", "category": "spirit"}]}
+                json={"tree": [
+                    {"id": 2, "name": "Gin", "category": "spirit"},
+                    {"id": 3, "name": "Sugar", "category": "other", "suggested_unit": "on_hand"},
+                    {"id": 4, "name": "Banana", "category": "other", "suggested_unit": "count"},
+                ]}
             )
         r.fulfill(json={"active": False})
 
@@ -87,6 +91,23 @@ def exercise(browser, width, height):
         page.evaluate("getComputedStyle(document.documentElement).overflowY")
         != "hidden"
     )
+    for item, unit in (("Sugar", "on_hand"), ("Banana", "count")):
+        page.get_by_role("button", name="+ Add item").click()
+        dialog.get_by_label("Find an ingredient").fill(item)
+        dialog.locator(".ingredient-choice").filter(has_text=item).first.click()
+        expect(dialog.get_by_label("Track by")).to_have_value(unit)
+        if item == "Banana":
+            expect(dialog.get_by_text("Fresh › Banana", exact=True).last).to_be_visible()
+        expect(dialog.get_by_label("Size (ml)")).to_have_count(0)
+        if unit == "count":
+            dialog.get_by_label("How many are left?").fill("3")
+        assert dialog.evaluate("d => d.scrollWidth <= d.clientWidth")
+        with page.expect_request(lambda r: r.method == "POST") as request:
+            dialog.get_by_role("button", name="Add to My Bar").click()
+        payload = request.value.post_data_json
+        assert payload["stock_unit"] == unit and "volume_ml" not in payload
+        assert payload.get("quantity") == (3 if unit == "count" else None)
+        expect(dialog).to_have_count(0)
     page.close()
     print("Passed", width, height)
 

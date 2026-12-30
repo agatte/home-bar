@@ -51,7 +51,7 @@ html:has(dialog:modal) {overflow:hidden}
 .bottle-dialog summary {cursor:pointer;color:var(--gold);font-size:17px;padding:13px 0;border-bottom:1px solid var(--border-subtle)}
 .ingredient-choice {width:100%;text-align:left;padding:12px 6px;border-bottom:1px solid var(--border-subtle)}
 .bottle-dialog fieldset>label,.editor-pair label {display:block;font-size:14px;margin:12px 0 0;color:var(--text-secondary)}
-.bottle-dialog :is(input:not([type=search],[type=range]),textarea) {
+.bottle-dialog :is(input:not([type=search],[type=range]),textarea,select) {
   border:1px solid var(--border);border-radius:10px;width:100%;display:block;
   margin-top:5px;padding:9px 12px;background:var(--bg-base);font-size:16px;color:var(--text-primary)
 }
@@ -90,3 +90,4 @@ html:has(dialog:modal) {overflow:hidden}
   .bottle-dialog h2 {font-size:23px}
   .stock-preset button {font-size:13px}
 }
+.bottle-dialog select {min-height:46px;cursor:pointer}

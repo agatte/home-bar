@@ -27,7 +27,7 @@ export default function ShoppingListPanel({ items, loading }: ShoppingListPanelP
   if (items.length === 0) return (
     <div>{picks}
       <h2 className="text-2xl text-[var(--text-muted)] mb-2">No single-item suggestions</h2>
-      <p className="text-sm text-[var(--text-muted)]">No single bottle would unlock a new recipe</p>
+      <p className="text-sm text-[var(--text-muted)]">No recipes are one ingredient away right now.</p>
     </div>
   );
 
@@ -35,10 +35,10 @@ export default function ShoppingListPanel({ items, loading }: ShoppingListPanelP
     <div>
       {picks}
       <p className="text-sm text-[var(--text-muted)] mb-6">
-        Each bottle below would unlock new cocktails with your current inventory.
+        Ranked by how many drinks need only this ingredient. Counts assume enough for one serving of each drink considered separately.
       </p>
       <div className="space-y-3">
-        {items.slice(0, 20).map((item, idx) => (
+        {items.map((item, idx) => (
           <div key={item.ingredient_id}
             className="glass-card overflow-hidden transition-all duration-200 hover:border-[var(--gold-border)]">
             <button
@@ -58,7 +58,12 @@ export default function ShoppingListPanel({ items, loading }: ShoppingListPanelP
             </button>
             {expanded === item.ingredient_id && (
               <div className="px-5 pb-5 pt-0 border-t border-[var(--border-subtle)]">
-                <p className="text-xs text-[var(--text-muted)] mt-4 mb-3">Would unlock:</p>
+                <p className="text-xs text-[var(--text-muted)] mt-4 mb-3">Almost ready with this ingredient</p>
+                <button className="bar-link" disabled={saved.loading || saved.busy || !!saved.error}
+                  aria-pressed={saved.items.some(i => i.id === item.ingredient_id)}
+                  onClick={() => saved.change(item.ingredient_id, !saved.items.some(i => i.id === item.ingredient_id))}>
+                  {saved.items.some(i => i.id === item.ingredient_id) ? '✓ Saved' : '+ Save ingredient'}
+                </button>
                 <div className="flex flex-wrap gap-2">
                   {item.unlocked_recipes.map((name) => (
                     <span key={name} className="text-xs px-2.5 py-1 bg-[var(--bg-base)] text-[var(--text-secondary)] rounded-lg border border-[var(--border-subtle)]">

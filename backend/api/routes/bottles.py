@@ -71,6 +71,8 @@ def _bottle_dict(
         "ingredient_name": ingredient_name,
         "ingredient_type": ingredient_type,
         "brand": bottle.brand,
+        "stock_unit": bottle.stock_unit,
+        "quantity": bottle.quantity,
         "volume_ml": bottle.volume_ml,
         "current_amount_pct": bottle.current_amount_pct,
         "remaining_ml": bottle.remaining_ml,
@@ -176,6 +178,18 @@ async def get_low_stock(session: AsyncSession = Depends(get_session)) -> dict:
     }
 
 
+def _validate_stock(bottle):
+    if bottle.stock_unit in ("count", "g"):
+        if bottle.quantity is None:
+            raise HTTPException(422, "Enter a remaining amount or choose On hand")
+        bottle.current_amount_pct = 100 if bottle.quantity else 0
+    elif bottle.stock_unit == "on_hand":
+        bottle.current_amount_pct = 100
+        bottle.quantity = None
+    elif bottle.quantity is not None:
+        raise HTTPException(422, "Use volume for liquid stock")
+
+
 @router.post("/", status_code=201)
 async def create_bottle(
     body: BottleCreate,
@@ -187,6 +201,7 @@ async def create_bottle(
         raise HTTPException(status_code=404, detail="Ingredient not found")
 
     bottle = Bottle(**body.model_dump())
+    _validate_stock(bottle)
     session.add(bottle)
     await session.commit()
     await session.refresh(bottle)
@@ -224,7 +239,7 @@ async def update_bottle(
         raise HTTPException(status_code=404, detail="Bottle not found")
 
     update_data = body.model_dump(exclude_unset=True)
-    for field in ("name", "volume_ml", "current_amount_pct", "low_stock_threshold"):
+    for field in ("stock_unit", "name", "volume_ml", "current_amount_pct", "low_stock_threshold"):
         if field in update_data and update_data[field] is None:
             raise HTTPException(422, f"{field} cannot be empty")
     if "ingredient_id" in update_data:
@@ -232,10 +247,14 @@ async def update_bottle(
         if not ing:
             raise HTTPException(status_code=404, detail="Ingredient not found")
 
+    if "stock_unit" in update_data and update_data["stock_unit"] != bottle.stock_unit:
+        bottle.quantity = None
+        bottle.remaining_ml = None
     if "current_amount_pct" in update_data or "volume_ml" in update_data:
         bottle.remaining_ml = None
     for key, value in update_data.items():
         setattr(bottle, key, value)
+    _validate_stock(bottle)
 
     await session.commit()
     await session.refresh(bottle)
@@ -268,6 +287,9 @@ async def adjust_stock(
     session: AsyncSession = Depends(get_session),
 ) -> dict:
     """Quick stock adjustment — absolute or delta."""
+    existing = await session.get(Bottle, bottle_id)
+    if existing and existing.stock_unit != "ml":
+        raise HTTPException(422, "Edit the item quantity instead of adjusting a percentage")
     bottle = await inventory_service.adjust_stock(
         session, bottle_id, body.amount_pct, body.delta_pct
     )

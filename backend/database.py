@@ -21,7 +21,12 @@ class Base(DeclarativeBase):
 async def _run_migrations(conn) -> None:
     """Apply incremental schema migrations for existing databases."""
     columns = await conn.exec_driver_sql("PRAGMA table_info(bottles)")
-    if "remaining_ml" not in {row[1] for row in columns}:
+    names = {row[1] for row in columns}
+    if "stock_unit" not in names:
+        await conn.exec_driver_sql("ALTER TABLE bottles ADD COLUMN stock_unit VARCHAR(12) NOT NULL DEFAULT 'ml'")
+    if "quantity" not in names:
+        await conn.exec_driver_sql("ALTER TABLE bottles ADD COLUMN quantity FLOAT")
+    if "remaining_ml" not in names:
         await conn.exec_driver_sql("ALTER TABLE bottles ADD COLUMN remaining_ml FLOAT")
 
 
