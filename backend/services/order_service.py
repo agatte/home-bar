@@ -4,11 +4,11 @@ import logging
 from datetime import datetime, timezone
 from typing import Optional
 
-from sqlalchemy import select
+from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from backend.models import Bottle, Ingredient, Order, Recipe, RecipeIngredient
-from backend.services import home_hub_service
+from backend.models import Order, Recipe, RecipeIngredient
+from backend.services import home_hub_service, inventory_service
 
 logger = logging.getLogger("home_bar.orders")
 
@@ -69,7 +69,14 @@ async def update_status(
             f"Cannot transition from '{order.status}' to '{new_status}'"
         )
 
-    order.status = new_status
+    # Claim the transition before any side effects, including on concurrent retries.
+    claimed = await session.execute(
+        update(Order).where(Order.id == order_id, Order.status == order.status)
+        .values(status=new_status)
+    )
+    if claimed.rowcount != 1:
+        await session.rollback()
+        raise ValueError("Order changed. Refresh the queue.")
     if new_status == "making":
         order.started_at = datetime.now(timezone.utc)
     elif new_status == "delivered":
@@ -163,60 +170,13 @@ async def cancel_order(session: AsyncSession, order_id: int) -> Optional[dict]:
 
 
 async def _deduct_stock(session: AsyncSession, recipe_id: int) -> None:
-    """Deduct ~3% from each matching bottle for a recipe's ingredients.
-
-    Matches bottles anywhere in the same ingredient lineage as the recipe
-    calls for: the exact ingredient, its descendants (recipe says "Vodka",
-    bottle is "Tito's Vodka"), or its ancestors (recipe says "Maker's Mark",
-    bottle is a generic "Bourbon"). Descendant match is the common case —
-    inventory almost always tags bottles with specific ingredients.
-    """
-    result = await session.execute(
-        select(RecipeIngredient)
-        .where(RecipeIngredient.recipe_id == recipe_id)
-        .where(RecipeIngredient.is_garnish.is_(False))
-        .where(RecipeIngredient.is_optional.is_(False))
-    )
-    recipe_ings = result.scalars().all()
-
-    all_ing_result = await session.execute(select(Ingredient))
-    all_ings = {i.id: i for i in all_ing_result.scalars().all()}
-
-    # Precompute children index so descendant walks are O(descendants), not O(n) per node.
-    children: dict[int, list[int]] = {}
-    for ing in all_ings.values():
-        if ing.parent_id is not None:
-            children.setdefault(ing.parent_id, []).append(ing.id)
-
-    for ri in recipe_ings:
-        lineage: set[int] = {ri.ingredient_id}
-
-        # Ancestors
-        current = all_ings.get(ri.ingredient_id)
-        while current and current.parent_id:
-            lineage.add(current.parent_id)
-            current = all_ings.get(current.parent_id)
-
-        # Descendants (BFS)
-        stack = [ri.ingredient_id]
-        while stack:
-            parent_id = stack.pop()
-            for child_id in children.get(parent_id, []):
-                if child_id not in lineage:
-                    lineage.add(child_id)
-                    stack.append(child_id)
-
-        bottle_result = await session.execute(
-            select(Bottle)
-            .where(Bottle.is_active.is_(True))
-            .where(Bottle.ingredient_id.in_(lineage))
-            .where(Bottle.current_amount_pct > 0)
-            .limit(1)
-        )
-        bottle = bottle_result.scalars().first()
-        if bottle:
-            bottle.current_amount_pct = max(0, bottle.current_amount_pct - 3)
-
+    """Apply the same one-serving allocation shown in the recipe, rounded once per bottle."""
+    lines = await session.scalars(select(RecipeIngredient).where(RecipeIngredient.recipe_id == recipe_id))
+    index = await inventory_service.stock_index(session)
+    _, remaining = inventory_service.plan_pours(index, list(lines))
+    for bottle, ml in remaining.items():
+        bottle.remaining_ml = ml
+        bottle.current_amount_pct = max(1, min(99, round(100 * ml / bottle.volume_ml))) if ml > 0 else 0
 
 
 def _order_dict(order: Order, recipe_name: str) -> dict:

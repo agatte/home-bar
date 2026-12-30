@@ -20,8 +20,9 @@ class Base(DeclarativeBase):
 
 async def _run_migrations(conn) -> None:
     """Apply incremental schema migrations for existing databases."""
-    # Future migrations go here using PRAGMA table_info() checks
-    pass
+    columns = await conn.exec_driver_sql("PRAGMA table_info(bottles)")
+    if "remaining_ml" not in {row[1] for row in columns}:
+        await conn.exec_driver_sql("ALTER TABLE bottles ADD COLUMN remaining_ml FLOAT")
 
 
 async def init_db() -> None:

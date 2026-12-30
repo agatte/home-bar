@@ -17,6 +17,7 @@ export interface Bottle {
   brand: string | null;
   volume_ml: number;
   current_amount_pct: number;
+  remaining_ml?: number | null;
   cost: number | null;
   purchase_date: string | null;
   barcode: string | null;
@@ -40,6 +41,7 @@ export interface RecipeIngredient {
 }
 
 export interface Recipe {
+  flavors: string[];
   id: number;
   name: string;
   slug: string;
@@ -73,6 +75,10 @@ export interface MissingIngredient {
 }
 
 export interface RecipeSuggestion {
+  shared_flavors: string[];
+  ingredient_names: string[];
+  rare_required_count: number;
+  ignored_required_count: number;
   recipe: Recipe;
   matched_count: number;
   total_required: number;
@@ -81,6 +87,11 @@ export interface RecipeSuggestion {
 }
 
 export interface IngredientAvailability {
+  line_id: number;
+  in_stock: boolean;
+  bottles?: { id: number; name: string }[];
+  required_ml?: number | null;
+  short_ml?: number;
   ingredient_id: number;
   ingredient_name: string;
   status: 'have' | 'substitute' | 'missing' | 'optional' | 'rare' | 'ignored';

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import api from '../lib/api';
 
-type Result<T> = { path: string; data: T | null; error: string | null };
+type Result<T> = { path: string; data: T | null; error: string | null; revision: number };
 
 export function usePolling<T>(path: string, intervalMs = 5000, enabled = true) {
   const [result, setResult] = useState<Result<T> | null>(null);
@@ -16,11 +16,11 @@ export function usePolling<T>(path: string, intervalMs = 5000, enabled = true) {
     async function read() {
       try {
         const data = await api.get<T>(activePath);
-        if (!disposed) setResult({ path: activePath, data, error: null });
+        if (!disposed) setResult({ path: activePath, data, error: null, revision });
       } catch (err) {
         const error = err instanceof Error ? err.message : 'Unable to connect';
         if (!disposed) setResult(old => ({
-          path: activePath, data: old?.path === activePath ? old.data : null, error,
+          path: activePath, data: old?.path === activePath ? old.data : null, error, revision,
         }));
       } finally {
         if (!disposed && intervalMs > 0) timer = setTimeout(read, intervalMs);
@@ -31,5 +31,6 @@ export function usePolling<T>(path: string, intervalMs = 5000, enabled = true) {
   }, [activePath, intervalMs, revision]);
 
   const current = activePath && result?.path === activePath ? result : null;
-  return { data: current?.data ?? null, error: current?.error ?? null, loading: !!activePath && !current, refetch };
+  return { data: current?.data ?? null, error: current?.error ?? null, loading: !!activePath && !current,
+    refreshing: !!activePath && current?.revision !== revision, refetch };
 }

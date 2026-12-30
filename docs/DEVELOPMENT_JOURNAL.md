@@ -1,5 +1,53 @@
 # Development journal
 
+## 2026-12-30 · Coordinated release review
+
+Reviewed all six local design phases with synthetic data. End Party now confirms the open ticket count. Last Call and End Party reject actions from a previous session in the host UI. Settings preserves the tip handle between parties and gives larger touch targets. Moving to another recipe resets batch size. Failed ingredient preference and history reads no longer look like empty lists, and preference writes report failures.
+
+Home Bar passed 214 backend tests, four Node tests, Ruff, frontend lint and production build. Checked layouts at 320, 390, 768, 1024 and 1340 pixels. Exercised stock edits, recipe browsing, favorite and batch changes, failed preference writes, shopping, two-device planning, cancellation, timers, serving and closure. The simulated HomeHub flow retained the curated menu through Social, guest ordering and delivery. Tested expired and separate invitations and returning from Music & lights. HomeHub changes are confined to two frontend components and their tests.
+
+Rehearsed the [release checklist](RELEASE.md) against an isolated previous-version database. The backup passed integrity checks, two migrations retained existing records, and the read-only release check matched the built frontend and rejected an active party. No publication, live data, server restarts, physical phones or room controls were involved. Check both repositories' current release results before deployment.
+
+## 2026-12-30 · Party planning
+
+Implemented [Phase 6](DESIGN_ROADMAP.md) locally. HomeHub Household can hand off a guest count to Home Bar. Hosts share one saved plan, adjust the serving split, compare combined requirements against current stock and save shopping picks. Start the saved menu before selecting Social. Scheduling and event reminders remain outside this planner.
+
+Ruff, 213 backend tests, four Node tests, frontend lint, both frontend builds and 33 focused HomeHub tests passed. Edge checked the planner at 320, 390, 768 and 1340 pixels and Household at 320, 390 and 1340. Synthetic checks covered fixed portions, stock gaps, shopping picks, retry, stale versions and standalone service through closure. The isolated gateway simulation preserved the saved menu through Social, guest ordering and delivery. No live inventory, guest network or device trial and no deployment.
+
+## 2026-12-30 · Guest ordering
+
+Implemented [Phase 5](DESIGN_ROADMAP.md) locally in Home Bar and the companion HomeHub guest screen. Both menus have light cards, drink search, mocktail filtering, requests and four ticket stages. The trusted menu now reads a single ticket instead of searching orders by name. Invited guests still use the existing gateway.
+
+Ruff, 211 backend tests, four Node service tests, frontend lint, both frontend builds and 40 HomeHub guest tests passed. Edge checks used synthetic menus at 320, 390, 768 and 1340 pixels. With HomeHub disabled, two guests with the same name ordered separately through reload, preparation, delivery, Last Call, retry and closure. The isolated gateway simulation checked invitation ownership, revocation, Social and simulated lighting and music. No live deployment, physical guest Wi-Fi or room test.
+
+## 2026-12-30 · Bartender and order queue
+
+Implemented the [fourth design phase](DESIGN_ROADMAP.md) locally. The queue and Bartender share order actions, cancellation confirmation and recovery after a failed update. Bartender keeps each ticket's checks and timer deadlines in the current tab, preserves short recipe instructions and shows bottle matches. The queue puts ready tickets first on phones.
+
+Ruff, 210 backend tests, four Node service tests, frontend lint and the production build passed. With HomeHub disabled, a synthetic six-ticket party in Edge covered 320, 390, 768 and 1340 pixel widths. Verified switching tickets, keyboard timer start, pause and reload, completion on the queue, failed reads and writes, retry, cancellation, serving and party closure. No live party, physical phone, speaker or HomeHub device checks. No deployment.
+
+## 2026-12-30 · Recipes and Discover
+
+Implemented [Phase 3](DESIGN_ROADMAP.md) locally. Added shared flavor search, favorites, stock-aware recommendations, a photo gallery and saved shopping picks. Four original AI-generated mocktail images accompany imported recipe photos and illustrated fallbacks.
+
+Ruff, 210 tests, frontend lint and the production build passed. Isolated Edge checks at 320, 390, 768 and 1340 pixels covered favorite removal, related recommendations, filtered Surprise me, gallery navigation, failed photos, saving and checking off ingredients, paging and scroll restoration. Rechecked delivery and closure with HomeHub disabled. No deployment, real-device testing or production data access.
+
+## 2026-12-30 · My Bar and ingredient availability
+
+Implemented the second [design phase](DESIGN_ROADMAP.md). My Bar now shows each bottle separately, with a searchable ingredient picker, stock editor and restock shortcuts. Recipe checks, strict discovery filters and delivery use a shared volume calculation. Measured balances persist across pours. The additive database migration was tested twice on an isolated existing table.
+
+Ruff, 207 tests, frontend lint and the production build passed. Headless Edge covered 320, 390, 768 and 1340 pixel widths with synthetic stock. Verified adding and refilling on desktop and mobile, keyboard editing, low-stock and pantry filters, empty and failed requests, batch shortfalls, recipe navigation and a party through delivery and closure with HomeHub disabled. No production migration, deployment or device access. Next review My Bar before Phase 3.
+
+## 2026-12-30 · Combined host design, first implementation
+
+Implemented the [selected design](DESIGN_ROADMAP.md) for host navigation, Discover, recipe browsing and queue visibility. Kept the existing bartender actions, timers and party controls. Search includes ingredient names. Strict availability filters separate direct matches from skipped or substituted ingredients. An isolated test caught a stocked standalone ingredient being excluded as a root category. Directly stocked leaves now count.
+
+Ruff, 203 backend tests, frontend lint and the production build passed. Headless Edge at 320, 390, 768 and 1340 pixels covered search, empty results, keyboard recipe opening, list restoration including pagination, queue counts and the bartender view. An isolated party with HomeHub disabled covered order creation, preparation, delivery and closure. A simulated request failure exposed the retry control. No deployment or real device verification. Next review the host screens before expanding inventory and availability work.
+
+## 2026-12-30 · Design review
+
+Added [three standalone studies](design/preview.html) and a [proposed roadmap](DESIGN_ROADMAP.md). The studies use sample drinks and tickets. Browser checks covered five widths from 320 to 1,330 pixels, opening a recipe, ingredient search, availability filtering and a four-ticket service. No app code or deployment changed. The next decision is which design to carry into Discover and recipe details.
+
 ## 2026-12-29 · Guest hosting integration
 
 Added a restricted menu projection and ticket progress for HomeHub. Curated drinks and order validation use the same party as the direct menu. The Settings shortcut directs hosts to HomeHub for Social, lighting, music and Wi-Fi invitations. No new owner credential is needed.

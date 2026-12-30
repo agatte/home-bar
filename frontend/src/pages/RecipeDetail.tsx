@@ -1,73 +1,62 @@
+import Favorite from '../components/Favorite';
+import { useShopping } from '../hooks/useShopping';
+import Glass from '../components/Glass';
 import { useState, useMemo } from 'react';
-import { useParams, Link } from 'react-router-dom';
-import type { Recipe, RecipeAvailability, RecipeIngredient } from '../types';
+import { useParams, Link, useLocation } from 'react-router-dom';
+import type { Recipe, RecipeAvailability } from '../types';
 import { useApi } from '../hooks/useApi';
 import api from '../lib/api';
 import { formatAmount, convertToOz, parseSteps } from '../lib/recipe';
-
-function inferFlavorProfile(ingredients: RecipeIngredient[]): string[] {
-  const tags: string[] = [];
-  const names = ingredients.map(ri => ri.ingredient_name.toLowerCase());
-  const hasAny = (keywords: string[]) => names.some(n => keywords.some(k => n.includes(k)));
-
-  if (hasAny(['lemon', 'lime', 'grapefruit', 'citrus'])) tags.push('Sour');
-  if (hasAny(['syrup', 'sugar', 'grenadine', 'liqueur', 'honey', 'agave'])) tags.push('Sweet');
-  if (hasAny(['bitters', 'campari', 'fernet', 'cynar'])) tags.push('Bitter');
-  if (hasAny(['soda', 'tonic', 'ginger beer', 'ginger ale', 'sparkling'])) tags.push('Refreshing');
-  if (hasAny(['cream', 'milk', 'egg', 'coconut cream', 'baileys'])) tags.push('Creamy');
-  if (hasAny(['coffee', 'espresso', 'kahlua'])) tags.push('Coffee');
-
-  // "Strong" if mostly spirits (>50% of non-garnish ingredients are spirits/liqueurs)
-  const spiritCount = names.filter(n =>
-    ['vodka', 'gin', 'rum', 'tequila', 'whiskey', 'bourbon', 'scotch', 'brandy', 'cognac', 'mezcal', 'absinthe'].some(s => n.includes(s))
-  ).length;
-  const nonGarnish = ingredients.filter(ri => !ri.is_garnish).length;
-  if (nonGarnish > 0 && spiritCount / nonGarnish > 0.4) tags.push('Strong');
-
-  return tags;
-}
 
 type SimilarRecipe = { id: number; name: string; slug: string; image_url: string | null; category: string };
 
 export default function RecipeDetail() {
   const { slug } = useParams<{ slug: string }>();
+  return <Drink key={slug} slug={slug!} />;
+}
+
+function Drink({ slug }: { slug: string }) {
+  const fromDiscover = useLocation().state?.from === 'Discover';
+  const back = <Link className="bar-link mb-3" to={fromDiscover ? '/suggestions' : '/recipes'} replace>
+    ← Back to {fromDiscover ? 'Discover' : 'Recipes'}
+  </Link>;
+  const [ignoreState, setIgnoreState] = useState<'idle' | 'pending' | 'failed'>('idle');
   const { data: recipe, loading, error, refetch } = useApi<Recipe>(`/api/recipes/${slug}`);
+  const shopping = useShopping();
   const [servings, setServings] = useState(1);
 
   // Fetch availability and similar recipes once we have the recipe ID
-  const { data: availability, refetch: refetchAvailability } = useApi<RecipeAvailability>(
-    recipe ? `/api/recipes/${recipe.id}/availability` : ''
+  const { data: availability, error: stockError, refetch: refetchAvailability } = useApi<RecipeAvailability>(
+    recipe ? `/api/recipes/${recipe.id}/availability?servings=${servings}` : ''
   );
   const { data: similarData } = useApi<{ recipes: SimilarRecipe[] }>(
     recipe ? `/api/recipes/${recipe.id}/similar` : ''
   );
 
   const handleIgnoreIngredient = async (ingredientId: number) => {
-    await api.post('/api/preferences/ignored', { ingredient_id: ingredientId });
-    refetchAvailability();
+    setIgnoreState('pending');
+    try {
+      await api.post('/api/preferences/ignored', { ingredient_id: ingredientId });
+      setIgnoreState('idle');
+      refetchAvailability();
+    } catch { setIgnoreState('failed'); }
   };
 
-  const toggleFavorite = async () => {
-    if (!recipe) return;
-    await api.post(`/api/recipes/${recipe.id}/favorite`);
-    refetch();
-  };
-
-  const steps = useMemo(() => recipe ? parseSteps(recipe.instructions, recipe.ingredients || []) : [], [recipe]);
-  const flavorTags = useMemo(() => recipe?.ingredients ? inferFlavorProfile(recipe.ingredients) : [], [recipe]);
+  const steps = useMemo(() => recipe ? parseSteps(recipe.instructions) : [], [recipe]);
+  const flavorTags = recipe?.flavors ?? [];
   const similar = similarData?.recipes || [];
 
-  // Build availability lookup by ingredient_id
+  // A recipe can use the same ingredient for a pour and a garnish.
   const availMap = useMemo(() => {
-    if (!availability) return new Map();
-    return new Map(availability.ingredients.map(a => [a.ingredient_id, a]));
+    return new Map(availability?.ingredients.map(a => [a.line_id, a]));
   }, [availability]);
 
   // Drink color accent
   const accentColor = recipe?.color_hex || undefined;
+  const needsReview = availability?.ingredients.some(i => i.status !== 'have' && i.status !== 'optional');
 
   if (loading) return <p className="text-[var(--text-muted)] text-center py-20">Loading...</p>;
-  if (error) return <p className="text-red-400 text-center py-20">{error}</p>;
+  if (error) return <>{back}<p role="alert">{error} <button className="bar-link" onClick={refetch}>Retry</button></p></>;
   if (!recipe) return <p className="text-[var(--text-muted)] text-center py-20">Recipe not found</p>;
 
   const nonGarnish = recipe.ingredients?.filter(ri => !ri.is_garnish) || [];
@@ -81,24 +70,10 @@ export default function RecipeDetail() {
           style={{ background: `radial-gradient(ellipse, ${accentColor}15 0%, transparent 70%)` }} />
       )}
 
-      {/* Back link */}
-      <Link to="/recipes" className="inline-flex items-center gap-2 text-sm text-[var(--text-muted)] hover:text-[var(--text-secondary)] mb-8 transition-colors cursor-pointer relative z-10">
-        <span>&larr;</span> Back to recipes
-      </Link>
-
-      {/* Header: Image + Title side by side */}
-      <div className="flex flex-col lg:flex-row gap-8 mb-10 relative z-10">
-        {recipe.image_url && (
-          <div className="lg:w-80 shrink-0">
-            <div className="relative rounded-2xl overflow-hidden aspect-square"
-              style={{ border: `1px solid ${accentColor ? accentColor + '30' : 'var(--border-subtle)'}` }}>
-              <img src={recipe.image_url} alt={recipe.name} className="w-full h-full object-cover" />
-              <div className="absolute inset-x-0 bottom-0 h-1/3 bg-gradient-to-t from-black/40 to-transparent" />
-            </div>
-          </div>
-        )}
-
-        <div className="flex flex-col justify-between flex-1">
+      {back}
+      <div className="flex flex-col lg:flex-row gap-5 mb-7 relative z-10">
+        <Glass drink={recipe} className="recipe-cover shrink-0" featured />
+        <div className="flex flex-col justify-between flex-1 min-w-0">
           <div>
             {/* Tags row: category + glass + flavor */}
             <div className="flex flex-wrap items-center gap-2 mb-4">
@@ -119,14 +94,7 @@ export default function RecipeDetail() {
                   {tag}
                 </span>
               ))}
-              <button
-                onClick={toggleFavorite}
-                className={`ml-auto text-2xl transition-all duration-200 cursor-pointer ${
-                  recipe.is_favorite ? 'text-[var(--gold)] drop-shadow-lg' : 'text-[var(--text-muted)] hover:text-[var(--text-secondary)]'
-                }`}
-              >
-                {recipe.is_favorite ? '\u2605' : '\u2606'}
-              </button>
+              <div className="ml-auto"><Favorite recipe={recipe} onSave={refetch} /></div>
             </div>
 
             <h1 className="text-4xl lg:text-5xl font-medium text-[var(--text-primary)] mb-3 tracking-tight"
@@ -140,16 +108,17 @@ export default function RecipeDetail() {
             </p>
 
             {/* Availability summary */}
+            {stockError && <p role="alert">Stock unavailable. <button className="bar-link" onClick={refetchAvailability}>Retry</button></p>}
             {availability && (
               <div className="mt-3 flex items-center gap-3">
                 <div className="flex items-center gap-1.5">
                   <span className={`w-2 h-2 rounded-full ${
-                    availability.truly_missing_count === 0 ? 'bg-emerald-400' : 'bg-amber-400'
+                    !needsReview ? 'bg-emerald-400' : 'bg-amber-400'
                   }`} />
                   <span className="text-xs text-[var(--text-secondary)]">
                     {availability.truly_missing_count === 0
-                      ? 'You have everything'
-                      : `You have ${availability.matched_count}/${availability.total_required} ingredients`
+                      ? needsReview ? 'Check substitutions or skipped ingredients' : availability.total_required ? 'In stock for ' + servings + (servings === 1 ? ' serving' : ' servings') : 'No required ingredients listed'
+                      : `${availability.truly_missing_count} short for ${servings} serving${servings === 1 ? "" : "s"}`
                     }
                   </span>
                 </div>
@@ -162,15 +131,15 @@ export default function RecipeDetail() {
             <span className="text-xs uppercase tracking-widest text-[var(--text-muted)]">Servings</span>
             <div className="flex items-center gap-2">
               <button
-                onClick={() => setServings(Math.max(1, servings - 1))}
-                className="w-8 h-8 rounded-full border border-[var(--border)] flex items-center justify-center text-[var(--text-muted)] hover:border-[var(--gold-border)] hover:text-[var(--gold)] transition-all cursor-pointer text-sm"
+                aria-label="Fewer servings" onClick={() => setServings(Math.max(1, servings - 1))}
+                className="w-11 h-11 rounded-full border border-[var(--border)] flex items-center justify-center text-[var(--text-muted)] hover:border-[var(--gold-border)] hover:text-[var(--gold)] transition-all cursor-pointer text-sm"
               >
                 &minus;
               </button>
               <span className="w-8 text-center font-mono text-lg" style={{ color: accentColor || 'var(--gold)' }}>{servings}</span>
               <button
-                onClick={() => setServings(Math.min(50, servings + 1))}
-                className="w-8 h-8 rounded-full border border-[var(--border)] flex items-center justify-center text-[var(--text-muted)] hover:border-[var(--gold-border)] hover:text-[var(--gold)] transition-all cursor-pointer text-sm"
+                aria-label="More servings" onClick={() => setServings(Math.min(50, servings + 1))}
+                className="w-11 h-11 rounded-full border border-[var(--border)] flex items-center justify-center text-[var(--text-muted)] hover:border-[var(--gold-border)] hover:text-[var(--gold)] transition-all cursor-pointer text-sm"
               >
                 +
               </button>
@@ -191,11 +160,16 @@ export default function RecipeDetail() {
         <div className="lg:col-span-2">
           <div className="glass-card p-6">
             <h2 className="text-xs uppercase tracking-[0.2em] text-[var(--text-muted)] mb-5">Ingredients</h2>
+            <p className="batch-note">Amounts for {servings} {servings === 1 ? 'drink' : 'drinks'}</p>
+            {ignoreState === 'failed' && <p role="alert">Couldn’t ignore that ingredient. Try again.</p>}
+            {shopping.failure && <p role="alert">Shopping list update failed. Try again.</p>}
+            {shopping.error && <button className="bar-link" onClick={shopping.refetch}>Shopping list unavailable · Retry</button>}
             <ul className="space-y-0">
               {nonGarnish.map((ri) => {
                 const scaledRaw = ri.amount != null ? ri.amount * servings : null;
                 const { amount: scaledAmount, unit: displayUnit } = convertToOz(scaledRaw, ri.unit);
-                const avail = availMap.get(ri.ingredient_id);
+                const avail = availMap.get(ri.id);
+                const saved = shopping.items.some(item => item.id === ri.ingredient_id);
                 const statusDot =
                   avail?.status === 'have' ? 'bg-emerald-400'
                   : avail?.status === 'substitute' ? 'bg-amber-400'
@@ -219,22 +193,39 @@ export default function RecipeDetail() {
                         <span className={`text-sm ${dimmed ? 'text-[var(--text-muted)] line-through decoration-stone-600' : 'text-[var(--text-primary)]'}`}>
                           {ri.ingredient_name}
                         </span>
+                        {avail?.status === 'have' && <p className="text-sm text-emerald-200">
+                          {avail.bottles?.map(b => b.name + ' #' + b.id).join(' + ')}
+                          {avail.required_ml == null && ' · Check quantity manually'}
+                        </p>}
+                        {ri.is_optional && <p className="text-sm text-[var(--text-muted)]">Optional{avail ? avail.in_stock ? ' · Stocked' : ' · Not stocked' : ''}</p>}
                         {avail?.status === 'substitute' && avail.substitute_name && (
-                          <p className="text-xs text-amber-400/70 mt-0.5">
-                            Use {avail.substitute_name}
+                          <p className="text-sm text-amber-200 mt-0.5">
+                            Optional swap · {avail.substitute_name}
                             {avail.substitute_notes && <span className="text-[var(--text-muted)]"> — {avail.substitute_notes}</span>}
                           </p>
                         )}
                         {avail?.status === 'rare' && (
-                          <p className="text-xs text-[var(--text-muted)] italic mt-0.5">Rarely used — usually omitted</p>
+                          <p className="text-xs text-[var(--text-muted)] italic mt-0.5">Not stocked · Rarely used</p>
                         )}
                         {avail?.status === 'ignored' && (
                           <p className="text-xs text-[var(--text-muted)] italic mt-0.5">On your ignore list</p>
                         )}
+                        {avail?.status === 'missing' && <p className="text-sm text-amber-200">
+                          {avail.in_stock && avail.short_ml ? 'Short by ≈ ' + Math.ceil(avail.short_ml) + ' ml' : 'Not stocked'}
+                        </p>}
+                        {avail && !['have', 'optional'].includes(avail.status) &&
+                          <Link className="bar-link" to={'/inventory?find=' + encodeURIComponent(ri.ingredient_name)}>Check My Bar ›</Link>}
+                        {avail && avail.status !== 'have' && !shopping.error && (
+                          <button className="save-ingredient" disabled={shopping.loading || shopping.busy}
+                            aria-pressed={saved} onClick={() => shopping.change(ri.ingredient_id, !saved)}>
+                            {saved ? '✓ On shopping list' : '+ Shopping list'}
+                          </button>
+                        )}
                         {avail?.status === 'missing' && (
                           <button
                             onClick={() => handleIgnoreIngredient(ri.ingredient_id)}
-                            className="block text-xs text-[var(--text-muted)] hover:text-[var(--text-secondary)] underline underline-offset-2 py-1 cursor-pointer"
+                            disabled={ignoreState === 'pending'}
+                            className="block min-h-11 text-sm text-[var(--text-muted)] hover:text-[var(--text-secondary)] underline underline-offset-2 py-1 cursor-pointer"
                             title="Treat as optional in all recipes"
                           >
                             Ignore for me
@@ -260,7 +251,8 @@ export default function RecipeDetail() {
                   {garnishes.map((ri) => (
                     <li key={ri.id} className="text-sm text-[var(--text-muted)] italic">
                       {ri.ingredient_name}
-                      {ri.is_optional && <span className="text-xs ml-2 not-italic">(optional)</span>}
+                      {availability && (availMap.get(ri.id)?.in_stock ? ' · Stocked' : ' · Not stocked')}
+                      {ri.is_optional && ' · Optional'}
                     </li>
                   ))}
                 </ul>
@@ -312,16 +304,11 @@ export default function RecipeDetail() {
             {similar.map((r) => (
               <Link
                 key={r.id}
-                to={`/recipes/${r.slug}`}
+                to={`/recipes/${r.slug}`} state={{ from: fromDiscover ? "Discover" : "Recipes" }}
                 className="group relative rounded-xl overflow-hidden border border-[var(--border-subtle)] hover:border-[var(--gold-border)] transition-all duration-300 cursor-pointer"
                 style={{ aspectRatio: '3/4' }}
               >
-                {r.image_url ? (
-                  <img src={r.image_url} alt={r.name}
-                    className="absolute inset-0 w-full h-full object-cover transition-transform duration-500 group-hover:scale-105" loading="lazy" />
-                ) : (
-                  <div className="absolute inset-0 bg-[var(--bg-elevated)]" />
-                )}
+                <Glass drink={r} className="absolute inset-0 w-full h-full" />
                 <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-transparent" />
                 <div className="absolute bottom-0 left-0 right-0 p-4 z-10">
                   <h3 className="text-sm font-medium text-white truncate"

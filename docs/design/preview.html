@@ -1,0 +1,220 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Home Bar • Design studies</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#e9e6df;color:#26231e;font:15px/1.4 "Segoe UI",Arial,sans-serif}
+button,input{font:inherit;color:inherit}button{border:none;background:none;cursor:pointer;padding:0;text-align:inherit;min-height:44px}button:focus-visible,input:focus-visible{outline:3px solid #599dea;outline-offset:2px}button:hover{filter:brightness(1.15);text-decoration:underline;text-underline-offset:4px}
+h1,h2,h3,p{margin:0;font-weight:400}
+main{max-width:1330px;padding:32px 36px 45px;margin:auto}
+.intro,.row,.brand,.actions,.tabs,header,.foot{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.intro{padding-bottom:24px;border-bottom:1px solid #c4bfb5;align-items:end}
+h1{font:42px Georgia,serif;letter-spacing:-2px}
+.kicker,.tag,.small,.count{font:600 11px/1.3 "Segoe UI",sans-serif;letter-spacing:1.9px;text-transform:uppercase}
+.kicker{color:#705335;margin-bottom:6px}
+.intro p,.foot{font-size:14px;color:#575048}.intro p{max-width:380px}
+nav{display:flex;gap:6px;flex-wrap:wrap}nav button{padding:0 15px;font-size:14px;border-radius:30px;color:#4e4842}
+nav button[aria-pressed=true]{background:#292720;color:white}
+#stage{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:26px;margin-top:24px}
+.study{min-width:0;container-type:inline-size;display:flex;flex-direction:column}
+.study>.screen{flex:1}
+.caption{margin:0 0 15px;display:flex;gap:12px;align-items:center}
+.caption>b{font:italic 24px Georgia;color:#7c6146}.caption h2{font:25px Georgia;letter-spacing:-.7px}.caption p{color:#59544d;font-size:13px;margin-top:4px}
+.caption button{margin-left:auto;width:38px;text-align:center}
+.icon{width:20px;height:20px;stroke:currentColor;stroke-width:1.65;fill:none;stroke-linecap:round;stroke-linejoin:round;vertical-align:middle;flex:none}
+.screen{--gold:#edc183;--muted:#c4b4ab;--rule:#ffffff23;--text:#fff2de;--bg:#181318;--panel:#271e24;position:relative;isolation:isolate;background:var(--bg);color:var(--text);border-radius:26px;box-shadow:0 12px 24px #2918031e;overflow:hidden;min-height:755px;display:flex;flex-direction:column}
+header{padding:15px 6%;border-bottom:1px solid var(--rule);min-height:72px}
+.brand{font:23px Georgia,serif;letter-spacing:-.8px;gap:9px}
+.brand .icon{color:var(--gold);width:26px;height:26px}
+.tag{color:var(--gold);font-size:10px;letter-spacing:1.6px;display:flex;gap:7px;align-items:center}
+.tag:before{content:"";width:6px;height:6px;transform:rotate(45deg);background:currentColor}
+.small{color:var(--gold);display:flex;align-items:center;gap:9px}
+.mute,.drink small{font:14px/1.5 "Segoe UI",sans-serif;color:var(--muted)}
+.primary,.outline{display:inline-flex;align-items:center;justify-content:center;gap:11px;border-radius:8px;font-size:15px;font-weight:650;min-height:47px;padding:0 18px}
+.primary{color:var(--bg);background:var(--gold)}
+.outline{box-shadow:inset 0 0 0 1px var(--rule);color:var(--text)}
+.deck{flex:1;display:flex;flex-direction:column}
+.art{display:block;width:100%;height:100%;overflow:visible}
+.hero{position:relative;text-align:center;padding:28px 6% 26px;background:radial-gradient(ellipse at 50% 38%,#67332899,transparent 65%),linear-gradient(#341e26,#1f151c 90%);border-bottom:1px solid var(--rule);overflow:hidden}
+.hero .small{justify-content:center;font-size:10px;letter-spacing:2.7px}
+.hero .small:before,.hero .small:after{content:"";width:29px;height:1px;background:#c69761}
+.picture{margin:0 auto;width:100%;height:260px;position:relative}
+.hero h2{font:clamp(36px,12cqw,50px)/1 Georgia;letter-spacing:-1.6px}
+.hero .mute{margin:9px 0 19px}
+.hero .actions{justify-content:center;gap:10px}
+.a .primary,.a .outline{border-radius:28px}
+.list{padding:0 6%}
+.section{padding:21px 0 12px;display:flex;align-items:baseline;justify-content:space-between}
+.section h3{font:23px Georgia;letter-spacing:-.6px}
+.section span{color:var(--muted);font-size:13px}
+.drink{display:flex;align-items:center;gap:12px;width:100%;border-top:1px solid var(--rule);min-height:86px}
+.drink>span:not(.num){flex:1;min-width:0}
+.drink b,.drink small{display:block}.drink b{font:19px Georgia}
+.drink small{font-size:13px;margin-top:5px}
+.drink .icon{color:var(--gold);width:17px}
+.thumb{width:53px;height:58px;flex:none}
+.b{--bg:#112c26;--text:#ffefd1;--gold:#e9c876;--muted:#bed0bd;--rule:#c8d9b346;--panel:#1c3b32}
+.b .brand{font-style:italic}.b .brand .icon{color:#daca81}
+.b .introArt{position:relative;padding:27px 6% 0;overflow:hidden}
+.b .introArt h2{font:clamp(40px,12cqw,56px)/.98 Georgia;letter-spacing:-2px;margin:14px 0 20px}
+.b .introArt h2 i{color:#edcf8a}
+.botanical{position:absolute;right:-17px;top:0;width:46%;height:100%;z-index:-1}
+.search{display:flex;align-items:center;gap:10px;border:1px solid var(--rule);background:#ffffff09;border-radius:5px;padding:0 14px;margin:0 6%;color:var(--muted)}
+.search input{width:100%;min-height:45px;min-width:0;background:none;border:0;color:var(--text);font-size:16px}.search input::placeholder{color:var(--muted)}
+.tabs{gap:16px;justify-content:flex-start;margin:7px 6% 0;white-space:nowrap}
+.tabs button{font-size:14px;color:var(--muted);border-bottom:2px solid transparent}
+.tabs button[aria-pressed=true]{border-color:var(--gold);color:var(--gold);font-weight:650}
+.b .drink{min-height:97px;gap:10px}.b .drink b{font-size:21px}
+.num{font:italic 14px Georgia;color:var(--gold);width:20px}
+.b .drink .thumb{width:46px}
+.b .drink .missing{color:#ffc699}
+.empty{padding:25px 0;color:var(--muted)}
+.c{--bg:#101825;--text:#f7f5e9;--gold:#ffc46f;--muted:#b3c3d5;--rule:#aec5e032;--panel:#1e2b3e}
+.c .brand,.c h2,.c h3{font-family:Bahnschrift,"Segoe UI",sans-serif;font-weight:700;letter-spacing:-.7px}
+.c .tag{color:#95e4c6}.c .tag:before{border-radius:50%}
+.c .deck{padding:22px 5%}
+.c h2{font-size:34px;line-height:1.2}
+.c .small,.count{font:600 12px Consolas,monospace;letter-spacing:1px}
+.rail{display:flex;gap:6px;margin:15px 0 18px}
+.rail div{flex:1;padding:12px;border:1px solid var(--rule);border-radius:9px}
+.rail b{font:600 26px/1 Bahnschrift,"Segoe UI";display:block}
+.rail div:nth-child(2){border-color:var(--gold);color:var(--gold)}
+.rail div:last-child{color:#96e0c6}
+.rail small{font-size:13px}
+.ticket{background:var(--panel);border-radius:14px;padding:18px;position:relative;overflow:hidden}
+.ticket .small{color:var(--gold)}.ticket h3{font-size:29px;line-height:1.1;margin:16px 0 6px}
+.ticket .thumb{width:95px;height:100px;position:absolute;right:7px;top:12px}
+.ticket .row{padding:7px 0;border-bottom:1px solid var(--rule);font-size:15px}
+.ticket .row b{font-weight:600}
+.measures{margin:13px 0}
+.ticket .actions{margin-top:15px;gap:8px}
+.ticket .primary{flex:1}.ticket .outline{padding:0 12px}
+.c .drink{min-height:62px}.c .drink b{font:600 16px "Segoe UI"}
+.c .section h3{font:600 17px "Segoe UI"}
+.c .num{width:auto;font:14px Consolas}
+.c .drink small{margin-top:2px}
+.c .drink>em{font:600 13px "Segoe UI";color:#97ebcc}
+.c .drink>em.wait{color:var(--muted)}
+.foot{margin-top:28px;align-items:flex-start;flex-wrap:wrap}
+.foot button{border-bottom:1px solid #9d9285;min-height:25px}
+dialog{border:0;padding:0;max-width:min(94vw,450px);background:transparent;color:inherit;max-height:92dvh;border-radius:22px}
+dialog::backdrop{background:#0f1014aa;backdrop-filter:blur(5px)}
+dialog .screen{min-height:auto;border-radius:20px;padding:24px;width:min(92vw,440px)}
+dialog h2{font:32px Georgia;margin:8px 0}
+dialog .picture{height:165px}
+dialog .row{padding:9px 0;border-bottom:1px solid var(--rule)}
+dialog .actions{margin-top:18px}
+dialog .mute{margin:5px 0 14px}
+dialog .close{min-width:44px;text-align:center}
+#stage.single{grid-template-columns:1fr}
+.single .caption{max-width:100%}
+@container (min-width:760px){
+ .screen{min-height:550px}
+ .a .deck,.b .deck,.c .deck{display:grid;grid-template-columns:1.15fr 1fr;align-content:start}
+ .a .deck{align-content:stretch}.a .hero{padding:38px 5%}.a .picture{height:300px}
+ .a .list{padding:28px 9%}.a .drink{min-height:92px}
+ .b .deck{grid-template-columns:.85fr 1.3fr;padding:32px 3%;grid-template-rows:360px 48px 55px}
+ .b .introArt{padding:35px 6%;min-height:330px}.b .botanical{height:220px;width:55%;top:110px}
+ .b .drink{min-height:90px}.b .list{grid-column:2;grid-row:1/4}
+ .c .deck{gap:25px}.c .top{grid-column:1/-1;display:flex;align-items:center;gap:30px}.rail{flex:1}
+ .c .list{padding:0 3%}.c .ticket{padding:28px}.c .ticket .row{padding:12px 0}
+}
+@media(max-width:1030px){#stage:not(.single){grid-template-columns:1fr;max-width:510px;margin:auto}.study{margin-top:20px}.intro{flex-wrap:wrap}.screen{min-height:0}}
+@media(max-width:600px){main{padding:21px 13px}h1{font-size:35px}.intro{gap:13px;padding-bottom:14px}nav{gap:0}nav button{padding:0 10px;font-size:13px}.intro p{font-size:13px}#stage{margin-top:0}.screen{border-radius:18px}.hero .actions{flex-wrap:wrap}.tabs{gap:12px}.b .drink .thumb{width:39px}.b .drink{gap:6px}.ticket .thumb{width:72px}.ticket h3{font-size:25px}.ticket .outline{padding:0 9px}.primary,.outline{padding:0 13px}}
+</style>
+<main>
+<div class="intro"><div><div class="kicker">Design studies &nbsp; / &nbsp; 01</div><h1>Home Bar</h1></div>
+<nav aria-label="Select a concept"></nav>
+<p>Try a drink, search by ingredient or work a ticket.<br>These examples use sample data only.</p></div>
+<div id="stage"></div>
+<div class="foot"><span>Choose a concept above to see it at full width. Changes last until you reload.</span><button onclick="location.reload()">Reset examples ↻</button></div>
+</main>
+<dialog id="modal" aria-labelledby="title"></dialog>
+<script>
+
+const paths={glass:'M3 4H21L12 14Z M12 14V21 M7 21H17 M6 8H18 M14 9L20 1',go:'M5 12H19 M13 6L19 12 13 18',arrow:'M9 6L15 12 9 18',expand:'M5 19L19 5M6 5H19V18',search:'M17 10A7 7 0 1 1 3 10A7 7 0 1 1 17 10 M15 15L21 21',close:'M5 5L19 19 M5 19L19 5',mix:'M3 6H6Q8 6 10 10L13 15Q15 18 18 18H21M18 15L21 18L18 21 M3 18H6Q8 18 10 14 M13 9Q15 6 18 6H21 M18 3L21 6L18 9',tick:'M4 12L10 18L21 6',book:'M12 6Q7 3 2 5V19Q7 17 12 20Q17 17 22 19V5Q17 3 12 6V20 M12 6V20',bell:'M2 18H22 M4 15A8 8 0 1 1 20 15Z M12 7V4 M10 4H14'}
+const icon=k=>'<svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="'+paths[k]+'"/></svg>'
+const repeat=(n,draw)=>Array.from({length:n},(_,i)=>draw(i)).join('')
+function wheel(x,y,r,angle=0){
+ return '<g transform="translate('+x+' '+y+') rotate('+angle+') scale('+r/50+')"><circle r="50" fill="#e78028"/><circle r="46" fill="#ffdd9d"/>'+repeat(10,i=>'<g transform="rotate('+i*36+')"><path d="M0 -5 L-12 -40 Q0 -45 12 -40Z" fill="'+(i%2?'#f39a35':'#e87726')+'"/>'+repeat(6,j=>'<path d="M0 -8 L'+(j*3.6-9)+' -39" stroke="#ffe3a1" stroke-opacity=".4"/>')+'</g>')+'<circle r="5" fill="#ffe8ae"/></g>'
+}
+function leaves(x,y,a,s){
+ return '<g transform="translate('+x+' '+y+') rotate('+a+') scale('+s+')"><path d="M0 0 Q-38 -31 5 -88 Q39 -28 0 0" fill="#56896c" stroke="#98af78"/><path d="M0 0Q-5 -35 5 -88" stroke="#d7d087" fill="none"/>'+repeat(13,i=>'<path d="M0 '+(-4-i*5)+'l'+(14*Math.sin((i+1)/5))+' -17M-1 '+(-4-i*5)+'l'+(-14*Math.sin((i+1)/5))+' -17" fill="none" stroke="#aac382" stroke-width=".85"/>')+'</g>'
+}
+const citrus='<svg class="botanical" aria-hidden="true" viewBox="0 0 180 185"><g transform="rotate(-12 90 90)"><path d="M160 -3 Q57 44 42 171" fill="none" stroke="#e3bb72" stroke-width="2"/>'+leaves(101,39,-45,.88)+leaves(91,56,59,1.13)+leaves(58,110,-27,.95)+leaves(63,114,117,1.3)+leaves(62,116,152,.95)+wheel(105,104,47,5)+wheel(47,128,36,14)+'</g></svg>'
+let uid=0
+function art(n,large=false){
+const id='d'+uid+++'x'
+const tones=[['#570812','#bc2810','#ff7612','#ffc44f'],['#70601d','#c9ac4c','#f6e798','#fff5be'],['#652916','#a54e1b','#f09b25','#ffe282'],['#481c35','#a13855','#f47c7b','#ffbd88'],['#3e6b49','#80b466','#daeda2','#f8ffe1']]
+const coupe=n==1||n==3
+const frame=large?'<g fill="none" stroke="#e6af68" opacity=".45">'+repeat(3,i=>'<circle cx="160" cy="130" r="'+(107+i*5)+'" stroke-width=".7"/>')+repeat(40,i=>'<path d="M160 27V'+(i%5==0?39:31)+'" transform="rotate('+i*9+' 160 130)"/>')+'<path d="M0 130H46 M274 130H320"/>'+[34,286].map(x=>'<path d="M'+x+' 112l3 15 10 3 -10 3 -3 15 -3 -15 -10 -3 10 -3Z" fill="#ecc583"/>').join('')+'</g>':''
+let body=coupe?'M50 66Q71 151 160 152Q249 151 270 66Z':'M73 76L89 208Q160 234 231 208L247 76Z'
+let fill=coupe?'M60 86Q87 149 160 148Q233 149 260 86Q160 67 60 86':'M81 101L94 202Q160 224 226 202L239 101Q160 74 81 101'
+let glass='<ellipse cx="160" cy="227" rx="108" ry="13" fill="#060511" opacity=".45"/><ellipse cx="160" cy="225" rx="84" ry="8" stroke="#d6a554" opacity=".4" fill="none"/><path d="'+body+'" stroke="#ffe9c6" stroke-width="2" fill="url(#pane)"/><path d="'+fill+'" fill="url(#liquid)"/>'
+if(coupe)glass+='<path d="M143 150Q157 153 157 171V207Q157 217 115 221Q160 231 205 221Q163 217 163 207V171Q163 153 177 150" fill="url(#pane)" stroke="#ffe5cb" stroke-width="1.7"/><ellipse cx="160" cy="84" rx="100" ry="11" fill="#fff3c9" opacity=".66"/><path d="M62 75Q94 150 160 149" stroke="#fff8d9" stroke-width="4" fill="none" opacity=".7"/>'+leaves(198,76,25,.72)+leaves(199,76,75,.7)+wheel(214,66,29,20)
+else glass+='<ellipse cx="160" cy="100" rx="79" ry="13" fill="'+tones[n][2]+'" stroke="#ffbd7e"/>'+[[125,126,-16],[191,116,15],[171,170,29]].map(([x,y,a])=>'<g transform="translate('+x+' '+y+') rotate('+a+')"><rect x="-29" y="-29" width="58" height="58" rx="11" fill="url(#ice)" stroke="#fff3ce" stroke-opacity=".53"/><path d="M-23 16V-19L16 -23L-10 -8Z" fill="#fff9dc" opacity=".38"/></g>').join('')+repeat(11,i=>'<path d="M'+(81+i*15.8)+' 105L'+(96+i*12.8)+' 202L'+(102+i*12.8)+' 205Z" fill="#ffdb9e" opacity="'+(i%2?.32:.13)+'"/>')+'<path d="M93 205Q160 227 227 205L225 216Q160 244 95 216Z" stroke="#ffebc5" fill="url(#pane)"/><path d="M81 85L97 197 M239 85L227 180" stroke="#fff5c4" opacity=".56" stroke-width="3"/>'
+glass+='<ellipse cx="160" cy="'+(coupe?66:76)+'" rx="'+(coupe?110:87)+'" ry="14" fill="none" stroke="#ffebc6" stroke-width="2"/><path d="M99 202Q160 221 219 202" fill="none" opacity="'+(coupe?0:.6)+'" stroke="#ffcc7f"/>'
+if(!coupe)glass+=n===2?'<path d="M205 107L250 12" stroke="#e1aa56" stroke-width="3"/><circle cx="213" cy="89" r="17" fill="#710e1c" stroke="#f97b54"/><path d="M203 87l5 -7" stroke="#ffe2bc" stroke-width="3"/>':leaves(169,84,-36,.8)+leaves(175,84,12,.8)+wheel(212,64,46,15)+'<path d="M149 95Q201 104 238 84L222 126Q182 115 149 95" fill="'+tones[n][1]+'" opacity=".65"/>'
+glass+=repeat(56,i=>'<circle cx="'+(102+((i*37)%116))+'" cy="'+(99+(i*83)%(coupe?25:96))+'" r="'+(.45+i%4*.3)+'" fill="#fff9bb" opacity=".5"/>')
+const defs='<defs><linearGradient id="liquid" x1="0" y1="0" x2=".25" y2="1">'+tones[n].map((c,i)=>'<stop offset="'+i/3+'" stop-color="'+c+'"/>').join('')+'</linearGradient><linearGradient id="pane"><stop stop-color="#ffe3ac" stop-opacity=".6"/><stop offset=".21" stop-color="#adc8d2" stop-opacity=".15"/><stop offset=".8" stop-color="#eae7fa" stop-opacity=".1"/><stop offset="1" stop-color="#ffd5a5" stop-opacity=".7"/></linearGradient><linearGradient id="ice" x2="1" y2="1"><stop stop-color="#fffaed" stop-opacity=".73"/><stop offset=".6" stop-color="#fcb568" stop-opacity=".09"/><stop offset="1" stop-color="#fcdb99" stop-opacity=".54"/></linearGradient></defs>'
+return '<svg class="art" aria-hidden="true" viewBox="'+(large?'0 0 320 254':'40 0 240 240')+'">'+(defs+frame+glass).replaceAll('id="','id="'+id).replaceAll('url(#','url(#'+id)+'</svg>'
+}
+
+const drinks=[
+ ['Negroni','Bitter · Bright · Spirit-forward','Gin|1 oz','Campari|1 oz','Sweet vermouth|1 oz','Stir with ice. Strain over a large cube and finish with an orange twist.'],
+ ['Daiquiri','Crisp · Tart · Refreshing','White rum|2 oz','Lime juice|¾ oz','Simple syrup|¾ oz','Shake with ice. Double strain into a chilled coupe.'],
+ ['Old Fashioned','Rich · Warm · Aromatic','Bourbon|2 oz','Simple syrup|¼ oz','Aromatic bitters|2 dashes','Stir over ice in a rocks glass. Express an orange peel over the top.'],
+ ['Clover Club','Silky · Tart · Fruity','Gin|2 oz','Lemon juice|¾ oz','Raspberry syrup|½ oz','Aquafaba|½ oz','Shake without ice, shake again with ice, then strain.'],
+ ['Garden Fizz','Zero proof · Herbal · Light','Lime juice|1 oz','Mint|6 leaves','Simple syrup|½ oz','Soda water|3 oz','Gently press the mint with lime and syrup. Add ice and top with soda.']
+]
+const missing=['','','','Raspberry syrup','']
+const labels=['Compare','After Hours','Field Notes','Counter']
+const notes=['Pick something to make tonight.','Find a drink by what you have.','Keep the next order in sight.']
+let chosen=0, filter=0, query='', mode=0
+const $=s=>document.querySelector(s)
+const nav=$('nav'), stage=$('#stage'), modal=$('dialog')
+const thumb=i=>'<div class="thumb">'+art(i)+'</div>'
+const ingredients=i=>drinks[i].slice(2,-1).map(s=>s.split('|'))
+function measures(i){return ingredients(i).map(([k,v])=>'<div class="row"><span>'+k+(missing[i]===k?' · missing':'')+'</span><b>'+v+'</b></div>').join('')}
+function drink(i,t){
+return '<button class="drink" onclick="recipe('+i+',\''+t+'\')">'+(t=='b'?'<span class="num">0'+([3,1,4,0,2].indexOf(i)+1)+'</span>':'')+thumb(i)+'<span><b>'+drinks[i][0]+'</b><small class="'+(missing[i]?'missing':'')+'">'+(missing[i]?'Need '+missing[i].toLowerCase():i===4?'Zero proof · Mint & lime':ingredients(i).slice(0,2).map(v=>v[0]).join(' · '))+'</small></span>'+icon('arrow')+'</button>'
+}
+function recipe(i,t){
+const d=drinks[i]
+modal.innerHTML='<section class="screen '+t+'"><div class="actions"><span class="small">'+(missing[i]?'Missing one ingredient':'Ready to make')+'</span><button aria-label="Close" class="close" onclick="modal.close()">'+icon('close')+'</button></div><div class="picture">'+art(i,true)+'</div><h2 id="title">'+d[0]+'</h2><p class="mute">'+d[1]+'</p>'+measures(i)+'<p style="margin-top:18px">'+d.at(-1)+'</p><button class="primary" style="margin-top:22px" onclick="modal.close()">Back to '+labels['abc'.indexOf(t)+1]+'</button></section>'
+modal.showModal()
+}
+function lounge(){
+return '<div class="hero"><span class="small">Tonight’s pick</span><div class="picture">'+art(chosen,true)+'</div><h2>'+drinks[chosen][0]+'</h2><p class="mute">'+drinks[chosen][1]+'</p><div class="actions"><button class="primary" onclick="recipe(chosen,\'a\')">View recipe '+icon('go')+'</button><button class="outline" onclick="shuffle()">'+icon('mix')+' Surprise me</button></div></div><div class="list"><div class="section"><h3>Also on hand</h3><span>3 drinks</span></div>'+[1,2,4,0].filter(i=>i!==chosen).map(i=>drink(i,'a')).join('')+'</div>'
+}
+function shuffle(){chosen=({0:1,1:2,2:4,4:0})[chosen];$('.a .deck').innerHTML=lounge();$('.a .outline').focus({preventScroll:true})}
+function indexPage(){
+return '<div class="introArt"><div class="small">Volume 01 &nbsp; / &nbsp; House list</div><h2>The drink<br><i>index</i></h2>'+citrus+'</div><label class="search">'+icon('search')+'<input type="search" aria-label="Search drinks and ingredients" placeholder="Try gin, mint or lime" oninput="query=this.value;results()"></label><div class="tabs">'+['All 5','Ready 4','One short 1'].map((s,i)=>'<button onclick="filter='+i+';results()">'+s+'</button>').join('')+'</div><div class="list" aria-live="polite"></div>'
+}
+function results(){
+document.querySelectorAll('.tabs button').forEach((b,i)=>b.setAttribute('aria-pressed',filter===i))
+$('.b .list').innerHTML=[3,1,4,0,2].filter(i=>(filter===0||!!missing[i]===(filter===2))&&drinks[i].slice(0,-1).join(' ').toLowerCase().includes(query.trim().toLowerCase())).map(i=>drink(i,'b')).join('')||'<p class="empty">No matches. Try All or a different ingredient.</p>'
+}
+const tickets=[[0,'Alex',1],[1,'Sam',0],[2,'Jo',0],[4,'Lee',2]]
+function service(){
+let i=tickets.findIndex(x=>x[2]===1)
+if(i<0)i=tickets.findIndex(x=>x[2]===0)
+if(i<0)i=tickets.findIndex(x=>x[2]===2)
+const [n,name,status]=tickets[i]||[0,'',3]
+const rail=['Waiting','Making','Ready'].map((s,v)=>'<div><b>'+tickets.filter(x=>x[2]===v).length+'</b><small>'+s+'</small></div>').join('')
+const list=tickets.map(([id,person,s],j)=>i===j||s===3?'':'<button class="drink" onclick="'+(s===2?'advance('+j+')':'recipe('+id+',\'c\')')+'"><span class="num">#'+(24+j)+'</span><span><b>'+drinks[id][0]+'</b><small>'+person+'</small></span><em class="'+(s===2?'':'wait')+'">'+(s===2?'Serve ✓':'Waiting')+'</em></button>').join('')
+return '<div class="top"><h2>Service</h2><div class="rail">'+rail+'</div></div>'+(i===-1?'<div class="ticket"><h3>All served</h3><p class="mute">No open orders.</p><button class="primary" style="margin-top:20px" onclick="restart()">Replay service</button></div>':'<div class="ticket"><div class="small">#'+(24+i)+' &nbsp; / &nbsp; '+['Up next','Making','Ready'][status]+'</div>'+thumb(n)+'<h3>'+drinks[n][0]+'</h3><p class="mute">For '+name+'</p><div class="measures">'+measures(n)+'</div><p class="mute">'+drinks[n].at(-1)+'</p><div class="actions"><button class="outline" onclick="recipe('+n+',\'c\')">Recipe</button><button class="primary" onclick="advance('+i+')">'+icon('tick')+['Start making','Mark ready','Serve drink'][status]+'</button></div></div>')+(list?'<div class="list" style="padding-inline:0"><div class="section"><h3>Other tickets</h3><span>In order</span></div>'+list+'</div>':'')
+}
+function update(){ $('.c .deck').innerHTML=service();$('.c .primary').focus({preventScroll:true}) }
+function advance(i){tickets[i][2]++;update()}
+function restart(){tickets.forEach((t,i)=>t[2]=[1,0,0,2][i]);update()}
+function show(k){
+ mode=k
+ nav.innerHTML=labels.map((v,i)=>'<button aria-pressed="'+(i===mode)+'" onclick="show('+i+');nav.children['+i+'].focus({preventScroll:true})">'+v+'</button>').join('')
+ stage.className=mode?'single':''
+ stage.innerHTML=['a','b','c'].map((t,i)=>mode&&mode!==i+1?'':'<section class="study"><div class="caption"><b>0'+(i+1)+'</b><div><h2>'+labels[i+1]+'</h2><p>'+notes[i]+'</p></div><button aria-label="'+(mode?'Compare all':'Expand '+labels[i+1])+'" onclick="show('+(mode?0:i+1)+')">'+icon(mode?'close':'expand')+'</button></div><div class="screen '+t+'"><header><div class="brand">'+icon(['glass','book','bell'][i])+' Home Bar</div><span class="tag">'+['4 ready','Recipe book','Bar open'][i]+'</span></header><div class="deck">'+[lounge,indexPage,service][i]()+'</div></div></section>').join('')
+ if($('.search input')){$('.search input').value=query;results()}
+}
+show(0)
+</script></html>

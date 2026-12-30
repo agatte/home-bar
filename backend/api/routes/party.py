@@ -5,10 +5,10 @@ from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from backend.api.schemas.party import PartyActivate, VenmoUpdate
+from backend.api.schemas.party import PartyActivate, PartyPlan, VenmoUpdate
 from backend.database import get_session
 from backend.models import AppSetting, Recipe
-from backend.services import home_hub_service, party_service
+from backend.services import home_hub_service, party_planner, party_service
 
 router = APIRouter(prefix="/api/party", tags=["party"])
 
@@ -16,7 +16,11 @@ router = APIRouter(prefix="/api/party", tags=["party"])
 @router.get("")
 async def get_party_state(session: AsyncSession = Depends(get_session)) -> dict:
     """Get current party mode state."""
-    return await party_service.get_current(session)
+    current = await party_service.get_current(session)
+    if not current["active"]:
+        tip = await session.get(AppSetting, "venmo_username")
+        current["venmo_username"] = tip.value.get("value") if tip else None
+    return current
 
 
 @router.post("/activate")
@@ -34,10 +38,49 @@ async def activate_party(
 
 
 @router.post("/deactivate")
-async def deactivate_party(session: AsyncSession = Depends(get_session)) -> dict:
+async def deactivate_party(session: AsyncSession = Depends(get_session), session_id: int | None = None) -> dict:
     """Exit party mode, close session, compute stats."""
     async with party_service.lifecycle_lock:
+        if session_id is not None:
+            party = (await party_service.get_current(session))["session"]
+            if not party or party["id"] != session_id:
+                raise HTTPException(409, "The party changed. Check the current party before ending it.")
         return await party_service.deactivate(session)
+
+
+@router.get("/plan")
+async def get_plan(session: AsyncSession = Depends(get_session)):
+    return {"plan": await party_planner.saved(session)}
+
+
+@router.post("/plan/preview")
+async def preview_plan(body: PartyPlan, session: AsyncSession = Depends(get_session)):
+    return await party_planner.preview(session, body)
+
+
+@router.put("/plan")
+async def save_plan(body: PartyPlan, session: AsyncSession = Depends(get_session)):
+    async with party_service.lifecycle_lock:
+        await party_planner.check_version(session, body.version)
+        await party_planner.preview(session, body)
+        body.version += 1
+        body.name = body.name.strip()
+        await session.merge(AppSetting(key=party_planner.KEY, value=body.model_dump()))
+        await session.commit()
+        return body
+
+
+@router.post("/plan/start")
+async def start_plan(version: int, session: AsyncSession = Depends(get_session)):
+    async with party_service.lifecycle_lock:
+        saved = await party_planner.check_version(session, version)
+        if not saved:
+            raise HTTPException(409, "Save your menu first.")
+        if (await party_service.get_current(session))["active"]:
+            raise HTTPException(409, "A party is already open. Check Settings before starting another.")
+        plan = PartyPlan.model_validate(saved)
+        await party_planner.preview(session, plan)
+        return await party_service.activate(session, plan.name, [d.id for d in plan.drinks])
 
 
 @router.get("/history")
@@ -73,7 +116,7 @@ async def guest_menu(session: AsyncSession = Depends(get_session)) -> dict:
     async with party_service.lifecycle_lock:
         current = await party_service.get_current(session)
         party = current["session"] or {}
-        recipes = await party_service.get_party_menu(session) if party else []
+        recipes = await party_service.get_party_menu(session, current)
         return {
             "active": current["active"],
             "session_id": party.get("id"),
@@ -89,8 +132,19 @@ async def guest_menu(session: AsyncSession = Depends(get_session)) -> dict:
 @router.get("/menu")
 async def get_party_menu(session: AsyncSession = Depends(get_session)) -> dict:
     """Get recipes available on the current party menu."""
-    recipes = await party_service.get_party_menu(session)
-    return {"recipes": recipes, "count": len(recipes)}
+    async with party_service.lifecycle_lock:
+        current = await party_service.get_current(session)
+        party = current["session"] or {}
+        recipes = await party_service.get_party_menu(session, current)
+        return {
+            "active": current["active"],
+            "session_id": party.get("id"),
+            "name": party.get("name"),
+            "last_call": current.get("last_call", False),
+            "venmo_username": current.get("venmo_username"),
+            "recipes": recipes,
+            "count": len(recipes),
+        }
 
 
 @router.put("/venmo")
@@ -115,12 +169,14 @@ async def update_venmo(
 
 
 @router.post("/last-call")
-async def last_call(session: AsyncSession = Depends(get_session)) -> dict:
+async def last_call(session: AsyncSession = Depends(get_session), session_id: int | None = None) -> dict:
     """Trigger Last Call — gradually dims lights and lowers music over 15 minutes."""
     async with party_service.lifecycle_lock:
         current = await party_service.get_current(session)
         if not current["active"]:
             raise HTTPException(status_code=400, detail="No active party")
+        if session_id is not None and session_id != current["session"]["id"]:
+            raise HTTPException(409, "The party changed. Check the current party before Last Call.")
         session_id = current["session"]["id"]
         if session_id not in party_service.last_calls:
             await party_service.set_last_call(session, True)

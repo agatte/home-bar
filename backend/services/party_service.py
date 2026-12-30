@@ -204,9 +204,10 @@ async def get_history(session: AsyncSession) -> list[dict]:
     ]
 
 
-async def get_party_menu(session: AsyncSession) -> list[dict]:
+async def get_party_menu(session: AsyncSession, current: dict | None = None) -> list[dict]:
     """Get recipes available on the current party menu."""
-    current = await get_current(session)
+    if current is None:
+        current = await get_current(session)
     if not current or not current.get("active"):
         return []
 

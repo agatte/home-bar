@@ -1,130 +1,91 @@
-import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link } from 'react-router-dom';
 import type { RecipeSuggestion, ShoppingListItem } from '../types';
 import { useApi } from '../hooks/useApi';
-import api from '../lib/api';
+import { useBrowse, useListPosition } from '../hooks/useBrowse';
 import SuggestionCard from '../components/SuggestionCard';
 import ShoppingListPanel from '../components/ShoppingListPanel';
-import CocktailOfTheDay from '../components/CocktailOfTheDay';
+import ServiceSummary from '../components/ServiceSummary';
+import Glass from '../components/Glass';
+import DrinkSearch from '../components/DrinkSearch';
+import Icon from '../components/Icon';
 
-type Tab = 'suggestions' | 'shopping';
+function choose(items: RecipeSuggestion[]) {
+  return items[Math.floor(Math.random() * items.length)].recipe.id;
+}
 
 export default function WhatCanIMake() {
-  const [maxMissing, setMaxMissing] = useState(0);
-  const [tab, setTab] = useState<Tab>('suggestions');
-  const navigate = useNavigate();
-
-  const { data: sugData, loading: sugLoading, error: sugError } = useApi<{ suggestions: RecipeSuggestion[]; count: number }>(
-    `/api/suggestions?max_missing=${maxMissing}`
-  );
-  const { data: shopData, loading: shopLoading, error: shopError } = useApi<{ items: ShoppingListItem[]; count: number }>(
-    '/api/suggestions/shopping-list'
-  );
-
-  const suggestions = sugData?.suggestions || [];
-  const shopItems = shopData?.items || [];
-  const exactCount = suggestions.filter((s) => s.truly_missing_count === 0).length;
-
-  const [message, setMessage] = useState('');
-  const handleSurprise = async () => {
-    try {
-      const result = await api.get<RecipeSuggestion>('/api/suggestions/random');
-      navigate(`/recipes/${result.recipe.slug}`);
-    } catch (err) { setMessage(err instanceof Error ? err.message : 'Please try again.'); }
-  };
+  const { search, flavor, favOnly, category, clearFilters, missing, setMissing, shopping, setShopping, pick, setPick } = useBrowse();
+  const suggestions = useApi<{ suggestions: RecipeSuggestion[] }>('/api/suggestions?max_missing=2');
+  const daily = useApi<{ id: number }>('/api/suggestions/cocktail-of-the-day');
+  const shop = useApi<{ items: ShoppingListItem[] }>(shopping ? '/api/suggestions/shopping-list' : '');
+  const terms = search.trim().toLowerCase().split(/\s+/).filter(Boolean);
+  const matches = (suggestions.data?.suggestions ?? []).filter(s => {
+    const fields = [s.recipe.name, ...s.ingredient_names, ...s.recipe.flavors];
+    return (!favOnly || s.recipe.is_favorite) &&
+      (category !== 'mocktail' || s.recipe.category === 'mocktail') &&
+      (!flavor || s.recipe.flavors.includes(flavor)) &&
+      (missing === null || (s.truly_missing_count === missing && !s.rare_required_count &&
+        !s.ignored_required_count && !s.missing_ingredients.some(i => i.has_substitute))) &&
+      terms.every(term => fields.some(name => name.toLowerCase().includes(term)));
+  });
+  const ready = matches.filter(s => !s.missing_ingredients.length && !s.rare_required_count && !s.ignored_required_count);
+  const related = ready.find(s => !s.recipe.is_favorite && s.shared_flavors.length);
+  const today = ready.find(s => s.recipe.id === daily.data?.id);
+  const selected = matches.find(s => s.recipe.id === pick) ?? related ?? today ?? matches[0];
+  const featured = selected?.recipe;
+  const review = selected && (selected.rare_required_count || selected.ignored_required_count ||
+    selected.missing_ingredients.some(i => i.has_substitute));
+  const reason = !selected ? '' : selected.truly_missing_count ? selected.truly_missing_count + ' short'
+    : review ? 'Review ingredients' : featured.is_favorite ? 'A favorite · Ready'
+    : selected.shared_flavors.length ? selected.shared_flavors[0] + ' like your favorites · Ready'
+    : today === selected ? 'Today’s pick · Ready' : 'Ready to make';
+  const alternatives = matches.filter(s => s.recipe.id !== featured?.id);
+  const request = shopping ? shop : suggestions;
+  useListPosition('discover', !request.loading && !daily.loading, matches.length);
 
   return (
-    <div>
-      {/* Header */}
-      <div className="flex flex-wrap items-center justify-between gap-4 mb-6">
-        <div>
-          <h1 className="text-4xl text-[var(--text-primary)] mb-2">Discover</h1>
-          <p className="text-[var(--text-muted)]">
-            <span className="text-[var(--gold)] font-semibold">{exactCount}</span> cocktails you can make right now
-          </p>
-        </div>
-        <button
-          onClick={handleSurprise}
-          className="px-6 py-3 bg-[var(--gold-dim)] border border-[var(--gold-border)] text-[var(--gold)] hover:bg-[var(--gold)] hover:text-black text-sm font-medium rounded-full transition-all duration-300 cursor-pointer"
-        >
-          Surprise Me
-        </button>
-      </div>
-
-      {message && <p role="status" className="mb-4 text-amber-200">{message}</p>}
-      {/* Cocktail of the Day */}
-      <div className="mb-10">
-        <CocktailOfTheDay variant="dark" />
-      </div>
-
-      {/* Tabs */}
-      <div className="flex flex-wrap items-center gap-3 sm:gap-6 mb-8 border-b border-[var(--border-subtle)]">
-        {[
-          { key: 'suggestions' as Tab, label: 'Suggestions' },
-          { key: 'shopping' as Tab, label: 'Shopping List', count: shopItems.length },
-        ].map(({ key, label, count }) => (
-          <button
-            key={key}
-            onClick={() => setTab(key)}
-            className={`pb-3 text-sm font-medium border-b-2 transition-all duration-200 cursor-pointer -mb-px ${
-              tab === key
-                ? 'border-[var(--gold)] text-[var(--gold)]'
-                : 'border-transparent text-[var(--text-muted)] hover:text-[var(--text-secondary)]'
-            }`}
-          >
-            {label}
-            {count != null && count > 0 && (
-              <span className="ml-2 text-xs px-2 py-0.5 rounded-full bg-[var(--gold-dim)] text-[var(--gold)]">
-                {count}
-              </span>
-            )}
+    <div className="discover">
+      {featured ? <section className="bar-hero">
+        <div className="bar-label">✦ {reason}</div>
+        <h1>{featured.name}</h1>
+        <p>{featured.flavors.slice(0, 3).join(' · ') || featured.glass_type || featured.category}</p>
+        <Glass drink={featured} className="feature-art" featured />
+        <div className="hero-actions">
+          <Link className="bar-btn primary" id="featured" to={'/recipes/' + featured.slug} state={{ from: 'Discover' }}>View recipe →</Link>
+          <button className="bar-btn" disabled={!alternatives.length}
+            onClick={() => setPick(choose(alternatives))}>
+            <Icon name="mix" /> Surprise me
           </button>
-        ))}
-      </div>
-
-      {tab === 'suggestions' && sugError && <p role="alert">{sugError}</p>}
-      {tab === 'shopping' && shopError && <p role="alert">{shopError}</p>}
-      {tab === 'suggestions' && (
-        <>
-          {/* Tolerance */}
-          <div className="flex flex-wrap gap-2 mb-8">
-            {[
-              { value: 0, label: 'Ready to make' },
-              { value: 1, label: 'Missing 1' },
-              { value: 2, label: 'Missing 2' },
-            ].map(({ value, label }) => (
-              <button
-                key={value}
-                onClick={() => setMaxMissing(value)}
-                className={`px-4 py-2 text-xs rounded-full border transition-all duration-200 cursor-pointer ${
-                  maxMissing === value
-                    ? 'bg-[var(--success-dim)] border-emerald-500/30 text-emerald-400'
-                    : 'border-[var(--border)] text-[var(--text-muted)] hover:text-[var(--text-secondary)]'
-                }`}
-              >
-                {label}
-              </button>
-            ))}
+        </div>
+      </section> : <h1 className="text-4xl">Discover</h1>}
+      <div className="bar-split">
+        <ServiceSummary />
+        <section className="min-w-0">
+          <div className="flex justify-between items-center gap-2">
+            <h2>{shopping ? 'Shopping list' : 'Drink index'}</h2>
+            <Link className="bar-link" to="/recipes">All recipes ›</Link>
           </div>
-
-          {sugLoading && <p className="text-[var(--text-muted)] text-center py-20">Analyzing your bar...</p>}
-
-          {!sugError && !sugLoading && suggestions.length === 0 && (
-            <div className="text-center py-24">
-              <h2 className="text-2xl text-[var(--text-muted)] mb-3">No matches yet</h2>
-              <p className="text-[var(--text-muted)] text-sm">Add bottles or try &quot;Missing 1&quot;</p>
+          {!shopping && <>
+            <DrinkSearch />
+            <div className="bar-filters">
+              {['All matches', 'Can make', 'One short', 'Two short'].map((label, i) => {
+                const value = i === 0 ? null : i - 1;
+                return <button key={label} aria-pressed={missing === value} onClick={() => setMissing(value)}>{label}</button>;
+              })}
             </div>
-          )}
-
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
-            {suggestions.map((s) => (
-              <SuggestionCard key={s.recipe.id} suggestion={s} />
-            ))}
-          </div>
-        </>
-      )}
-
-      {tab === 'shopping' && !shopError && <ShoppingListPanel items={shopItems} loading={shopLoading} />}
+          </>}
+          <button className="bar-link" onClick={() => setShopping(!shopping)}>
+            {shopping ? '← Drink index' : 'Shopping list →'}
+          </button>
+          {request.error ? <p role="alert">Couldn’t load this list. <button className="bar-link" onClick={request.refetch}>Retry</button></p>
+            : shopping ? <ShoppingListPanel items={shop.data?.items ?? []} loading={shop.loading} />
+            : suggestions.loading ? <p>Checking your bar…</p>
+            : matches.length ? matches.map(s => <SuggestionCard key={s.recipe.id} suggestion={s} onSave={suggestions.refetch} />)
+            : <p role="status">No matches within two ingredients. {terms.length || flavor || favOnly || category === 'mocktail' || missing !== null ?
+              <button className="bar-link" onClick={clearFilters}>Clear filters</button>
+              : <Link className="bar-link" to="/inventory">Add stock in My Bar</Link>}</p>}
+        </section>
+      </div>
     </div>
   );
 }

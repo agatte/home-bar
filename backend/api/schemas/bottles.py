@@ -11,7 +11,7 @@ class BottleCreate(BaseModel):
     name: str
     ingredient_id: int
     brand: Optional[str] = None
-    volume_ml: int = 750
+    volume_ml: int = Field(default=750, gt=0)
     current_amount_pct: int = Field(default=100, ge=0, le=100)
     cost: Optional[float] = None
     purchase_date: Optional[date] = None
@@ -26,7 +26,7 @@ class BottleUpdate(BaseModel):
     name: Optional[str] = None
     ingredient_id: Optional[int] = None
     brand: Optional[str] = None
-    volume_ml: Optional[int] = None
+    volume_ml: Optional[int] = Field(default=None, gt=0)
     current_amount_pct: Optional[int] = Field(default=None, ge=0, le=100)
     cost: Optional[float] = None
     purchase_date: Optional[date] = None

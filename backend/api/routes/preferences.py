@@ -1,9 +1,12 @@
 """User preferences endpoints — ignored ingredients."""
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
+from sqlalchemy import select
+from sqlalchemy.dialects.sqlite import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from backend.database import get_session
+from backend.models import AppSetting, Ingredient
 from backend.services import preferences_service
 
 router = APIRouter(prefix="/api/preferences", tags=["preferences"])
@@ -41,3 +44,27 @@ async def remove_ignored(
     """Remove an ingredient from the ignore list."""
     ids = await preferences_service.remove_ignored(session, ingredient_id)
     return {"ignored_ids": sorted(ids)}
+
+
+@router.get("/shopping")
+async def shopping(session: AsyncSession = Depends(get_session)) -> dict:
+    """Explicit host picks stay separate from the automatic shopping suggestions."""
+    keys = await session.scalars(select(AppSetting.key).where(
+        AppSetting.key.startswith("shopping:"), AppSetting.value["saved"].as_boolean().is_(True)
+    ))
+    ids = [int(key.split(":")[1]) for key in keys]
+    rows = await session.scalars(select(Ingredient).where(Ingredient.id.in_(ids)).order_by(Ingredient.name))
+    return {"items": [{"id": item.id, "name": item.name} for item in rows]}
+
+
+@router.put("/shopping/{ingredient_id}")
+async def set_shopping(ingredient_id: int, saved: bool, session: AsyncSession = Depends(get_session)) -> dict:
+    """Store one flag per ingredient so edits from two screens cannot overwrite unrelated picks."""
+    if not await preferences_service.ingredient_exists(session, ingredient_id):
+        raise HTTPException(404, "Ingredient not found")
+    statement = insert(AppSetting).values(key=f"shopping:{ingredient_id}", value={"saved": saved})
+    await session.execute(statement.on_conflict_do_update(
+        index_elements=[AppSetting.key], set_={"value": statement.excluded.value}
+    ))
+    await session.commit()
+    return {"saved": saved}

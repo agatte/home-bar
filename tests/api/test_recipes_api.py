@@ -30,6 +30,13 @@ class TestRecipesCRUD:
         assert data["name"] == "Old Fashioned"
         assert data["slug"] == "old-fashioned"
 
+        for search in ("BOURbon", "fashioned"):
+            result = await client.get("/api/recipes/", params={"search": search})
+            assert [r["id"] for r in result.json()["recipes"]] == [data["id"]]
+        for search in ("tequila", "%"):
+            result = await client.get("/api/recipes/", params={"search": search})
+            assert result.json()["total"] == 0
+
     async def test_create_duplicate_name_409(self, client):
         await client.post("/api/recipes/", json={
             "name": "Margarita",

@@ -1,0 +1,69 @@
+.taste-controls,.catalog-actions {display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:12px 0}
+.taste-controls :is(select,button),.catalog-actions button,.save-ingredient {
+  border-radius:24px;min-height:44px;padding:0 15px;font-weight:550;font-size:14px;
+  border:1px solid var(--border);color:var(--text-secondary);background:var(--bg-surface)
+}
+.taste-controls select {cursor:pointer;color-scheme:dark}
+.taste-controls button[aria-pressed=true],.catalog-actions :is([aria-pressed=true],[aria-expanded=true]),.save-ingredient[aria-pressed=true] {
+  background:#234138;border-color:#417461;color:var(--mint)
+}
+.taste-controls button span {color:var(--gold)}
+.catalog-actions button {border-color:transparent;background:none;color:var(--text-muted)}
+.catalog-actions button:last-child:not([aria-expanded]) {color:var(--gold)}
+.drink-link {min-width:0;flex:1;display:flex;align-items:center;gap:15px}
+.favorite-wrap {flex:none;text-align:center}
+.favorite-wrap [role=alert] {font-size:12px;color:#ffd3bd;max-width:75px}
+.favorite-star {
+  min-width:44px;min-height:44px;display:grid;place-items:center;font-size:25px;
+  color:var(--text-muted);border-radius:50%;line-height:1
+}
+.favorite-star:hover,.favorite-star[aria-pressed=true] {color:var(--gold);background:var(--gold-dim)}
+.recipe-gallery {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px}
+.recipe-gallery .bar-row {
+  position:relative;padding:0;display:block;border:1px solid var(--border-subtle);background:var(--bg-surface);
+  border-radius:18px;overflow:hidden
+}
+.recipe-gallery .drink-link {display:block;height:100%;padding-bottom:15px}
+.recipe-gallery .drink-link:focus-visible {outline-offset:-4px}
+.recipe-gallery .row-art {width:100%;height:auto;aspect-ratio:1;border-radius:0;background:linear-gradient(135deg,#492132,#281820)}
+.recipe-gallery .drink-link>span {display:block;padding:14px 15px 0}
+.recipe-gallery .favorite-wrap {position:absolute;right:9px;top:9px;background:#170e13db;border-radius:24px}
+.recipe-gallery .favorite-star {color:#fff6e8}
+.recipe-gallery .favorite-star[aria-pressed=true] {color:var(--gold)}
+.recipe-gallery .bar-row:hover {border-color:var(--gold-border)}
+.bar-hero:has([data-photo=true]) {background:linear-gradient(115deg,#301c25,#592334 55%,#2c1822)}
+.bar-hero:has([data-photo=true])::after {display:none}
+.feature-art[data-photo=true] {
+  top:0;right:0;width:43%;height:100%;border-radius:0;
+  mask-image:linear-gradient(90deg,transparent,#000 32%);object-position:50% top
+}
+.recipe-cover {width:300px;height:290px;object-position:center top}
+.batch-note {color:var(--gold);font-size:14px}
+.save-ingredient {font-size:13px;margin:2px 0 5px;padding:0 10px}
+.shopping-picks {border-radius:15px;border:1px solid var(--border);background:var(--bg-surface);margin:8px 0 20px;padding:16px 20px}
+.shopping-picks h3 {font-size:23px;margin-bottom:8px}
+.shopping-picks p {color:var(--text-muted)}
+@media(max-width:1023px) {
+  .recipe-cover {width:100%;height:clamp(165px,55vw,310px);object-position:center 12%}
+}
+@media(max-width:760px) {
+  .taste-controls {display:grid;grid-template-columns:1.12fr 1fr 1fr;gap:5px}
+  .taste-controls :is(select,button),.catalog-actions button {font-size:13px;padding-inline:6px;min-width:0}
+  .catalog-actions {gap:3px;justify-content:space-between}
+  .drink-link {gap:10px}
+  .bar-hero:has([data-photo=true]) .hero-actions {margin-top:26px}
+  .feature-art[data-photo=true] {
+    width:51%;height:calc(100% - 56px);
+    mask-image:linear-gradient(90deg,transparent,#000 30%),linear-gradient(0deg,transparent,#000 23%);
+    mask-composite:intersect
+  }
+  .recipe-gallery {grid-template-columns:repeat(2,minmax(0,1fr));gap:11px}
+  .recipe-gallery .bar-name {font-size:19px}
+  .recipe-gallery .drink-link>span {padding:11px 10px 0}
+  .recipe-gallery .favorite-wrap {top:5px;right:5px}
+  .recipe-gallery .bar-row {border-radius:14px}
+}
+@media(max-width:365px) {
+  .taste-controls :is(select,button),.catalog-actions button {padding-inline:2px;font-size:12px}
+  .taste-controls button span {display:none}
+}

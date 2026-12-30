@@ -8,6 +8,7 @@ Home Bar is a personal, local-network bar manager. Discover cocktails from your 
 | --- | --- |
 | What works, data model and routes | [Project spec](docs/PROJECT_SPEC.md) |
 | Priorities and how to verify each item | [Execution map](docs/EXECUTION_MAP.md) |
+| Design options and proposed build order | [Design roadmap](docs/DESIGN_ROADMAP.md) · [Interactive mockups](docs/design/preview.html) |
 | Decisions and evidence | [Development journal](docs/DEVELOPMENT_JOURNAL.md) |
 | Product ideas awaiting a decision | [Future development](docs/FUTURE_DEVELOPMENT.md) |
 | How to work on this repository | [Contributor instructions](AGENTS.md) |
@@ -28,7 +29,7 @@ The database is `data/home_bar.db` inside each installation. A root-level databa
 
 ## Host with HomeHub
 
-1. For a short menu, choose drinks in Home Bar Settings and start a party. Otherwise Social opens the full menu.
+1. In Household → Home bar, enter the guest count and choose **Plan a party**. Or use **Host a party** in Home Bar. Adjust servings, review the shopping list, then **Save plan**. When ready, select **Start this menu**. Saving alone leaves ordering closed. Settings also offers a quick start.
 2. In the signed-in HomeHub dashboard, open Household → Home bar → Start Social & open bar. Check the result. Existing lighting rules and optional music mappings apply. Play a Sonos favorite explicitly if desired.
 3. Choose Invite guests via Wi-Fi. Have each guest scan the Wi-Fi code, then their own one-use invitation. Generate a new invitation for each phone. Keep the direct Home Bar link on the trusted network.
 4. Guests can order, track their drink, and use the existing music and lighting controls. End Party closes ordering. Use HomeHub to change modes or end guest access separately.
@@ -37,14 +38,16 @@ Deploy Home Bar before the matching HomeHub release. The Settings shortcut assum
 
 ## Check a change
 
-Run `python -m ruff check backend tests --select F,I` and `python -m pytest -p no:cacheprovider -q` from the root. In `frontend/` run `npm run lint -- --max-warnings 0` and `npm run build -- --emptyOutDir=false`. [GitHub checks](.github/workflows/check.yml) repeat these checks on a fresh runner. For UI work also exercise the affected screens at phone and desktop widths with isolated data.
+Run `python -m ruff check backend tests --select F,I` and `python -m pytest -p no:cacheprovider -q` from the root. In `frontend/` run `npm run lint -- --max-warnings 0`, `node --test tests/service.test.mjs` with Node 24 and `npm run build -- --emptyOutDir=false`. [GitHub checks](.github/workflows/check.yml) repeat these checks on a fresh runner. For UI work also exercise the affected screens at phone and desktop widths with isolated data.
 
 ## Release to the existing Linux host
+
+For the six-phase redesign use the [coordinated release checklist](docs/RELEASE.md). Run Home Bar first. Selecting Social before opening a curated menu can expose the entire catalogue to invited guests.
 
 1. Verify authorization, green checks, a clean server checkout and the intended `main` revision. Check `/api/status` and avoid interrupting a party. Record the old revision. Make and verify a private SQLite online backup outside the checkout.
 2. In the server checkout, fetch `origin main`, compare the tested revision to `origin/main` and fast-forward with `git merge --ff-only <tested-commit>`. Preserve the server's `.env` and data.
 3. Use `bash deploy/deploy.sh` to install dependencies, build the UI, restart only Home Bar and check health. If dependencies are already verified and unchanged, building in `frontend/` and restarting `home-bar` is sufficient. The backend caches the HTML at startup. The setup script is for first installation, not upgrades.
-4. Check service state, `/health`, `/api/status`, `/menu`, `/bartender`, and the new JS asset. Compare the active counts with HomeHub's `/api/bar/status`. Its cache lasts ten minutes and may serve older data on failure.
+4. With the bar closed, run `venv/bin/python deploy/verify.py` from the server checkout. It checks the running service, planner, guest closure, app pages and entry assets. Compare the active counts with HomeHub's `/api/bar/status`. Its cache lasts ten minutes and may serve older data on failure.
 5. If validation fails, retain the backup and use a reviewed corrective or revert commit. Verify database compatibility before serving an older version. Never restore over newer orders automatically.
 
 Use one application process. The party lock and Last Call timer live in that process. An interrupted fade leaves the party open for the host. The guest link uses the browser origin and falls back to the private `LOCAL_IP` setting on loopback. For isolated Wi-Fi, use the HomeHub invitation gateway.

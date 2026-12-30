@@ -31,15 +31,18 @@ The standalone service runs on port 8001. HomeHub reads a summary and can reques
 - Barcode lookup available through the Open Food Facts API route
 - Percentage-based stock slider (0-100%)
 - Low-stock alerts with per-bottle threshold
-- Inline ingredient tree with separate stocked and pantry counts
-- Per-bottle tasting notes (inline edit on bottle cards)
+- My Bar lists every active item separately, including multiple bottles of the same ingredient. The editor uses a searchable ingredient tree, bottle IDs, brand, size, notes, percentage presets and low-stock alerts. Desktop has a refill panel and mobile has a shortcut to low stock.
+- Fresh and Garnishes are subsets of pantry stock. Fresh uses category and name cues to help the host check supplies manually. It does not track expiry dates.
+- Startup adds a nullable `bottles.remaining_ml` column to existing databases. Existing levels remain percentage estimates until the first measured pour. Changing the percentage or size manually resets the measured balance. Editing notes leaves it intact.
 - Soft delete (preserves recipe linkage)
 
 ### Cocktail Recipes
 - Recipe imports from TheCocktailDB and the curated mocktail collection
 - Custom recipe creation through the API with ingredients, instructions, glass type
 - Search and filter by name, category, base spirit, availability, favorites
-- Large editorial cards with full-bleed images
+- Compact rows and an optional photo gallery. Imported photos take priority. The host app bundles four AI-generated mocktail images for Lemonade, Shirley Temple, Virgin Mojito and Virgin Pina Colada. Other missing photos fall back to local glass illustrations.
+- Shared search across Discover and Recipes matches every word against drink names, ingredients and inferred flavors. The flavor selector applies an exact label. Labels use required ingredients only and are estimates. Zero proof uses the mocktail category. Alcohol content is not independently verified.
+- Favorites are shared by the bar. The host can star drinks in either list or on the detail page. Returning from a recipe preserves filters, gallery mode and list position within the app session.
 - Enriched detail page: flavor profiles, availability dots, numbered steps, similar cocktails, cocktail color tinting, batch scaling
 - `times_made` counter auto-increments when an order is delivered (powers sorting + future leaderboards)
 
@@ -47,39 +50,49 @@ The standalone service runs on port 8001. HomeHub reads a summary and can reques
 - Seeded ingredients in a tree hierarchy (Spirits > Whiskey > Bourbon > Maker's Mark)
 - Parent matching: recipe calls for "Bourbon", any child bottle matches
 - Substitution pairs such as Campari and Aperol
-- Name-variant matching: "Fresh Lemon Juice" ↔ "Lemon Juice"
+- Matching allows juice names with or without the Fresh prefix. Partial names and sibling bottles do not establish ownership. Generic alternatives and explicit substitutions require host review.
 - Ingredient hierarchy seeded at startup
 
 ### Suggestion Engine ("What Can I Make?")
 - Hierarchy-aware inventory matching with ancestor traversal
-- Tolerance filters: exact match, missing 1, missing 2
+- Discover lists suggestions up to two ingredients short. The exact filters exclude substitutions and skipped requirements. All matches shows these with a review note. The host recipe list requests strict matching for Can Make. Existing API consumers retain the default tolerance rules.
+- The combined host layout uses desktop navigation and a phone bottom bar. Discover shows the live queue beside the index on desktop and a compact queue link above it on phones. The party shortcut opens the planner when closed and Orders when active.
 - Shopping maximizer: "Buy Dry Vermouth → unlock 12 recipes"
-- Random "Surprise Me" button
+- Surprise me stays within the current Discover results. Stocked drinks rank first, with preference for starred recipes, shared flavor tags and less frequently served recipes. The feature highlights a ready unstarred drink with flavors from favorites, then an eligible daily pick, then the highest-ranked match. Drinks requiring review or missing ingredients are labeled.
+- Explicit shopping picks persist across devices in Home Bar. They stay separate from automatically suggested purchases. Checking one off does not change stock.
 - Batch scaling: +/- servings with scaled amounts
-- **Cocktail of the Day**: auto-featured daily pick, weighted toward less-made recipes, shown on Discover page and Guest Menu (stable per calendar day, persisted in `app_settings`)
+- The daily pick remains stable per calendar day in `app_settings`. Guest menus show only the party selection.
+
+### Party planning
+
+- Open **Host a party** or enter an optional count in HomeHub Household → Home bar → Plan a party. The dashboard shows the link when the Home Bar status advertises `party_planning`. Only the count travels in the URL fragment. An existing draft keeps its own count until the host chooses the imported value. HomeHub owns events, reminders and room controls. No calendar sync is required.
+- Home Bar stores one shared plan in `app_settings`. A new plan starts at eight guests and two drinks each. Hosts can select 1–500 guests, 1–20 drinks per guest and up to 100 recipes. Split remaining servings evenly in menu order after fixed quantities, with at least one serving per automatic selection. Show any difference from the target. These are estimates, not order limits.
+- Each preview calculates the entire menu against one set of bottle balances using the same matching rules as service. Sum measured needs and shortages by ingredient before rounding displayed ml up. Show optional lines, garnishes, unknown units and incomplete recipes separately. Check fresh ingredients manually. Refresh stock after changing inventory. Saving a plan neither reserves nor deducts stock.
+- Save individual ingredients to Discover’s shopping list. Quantities remain on the plan and update with inventory. Checking off an ingredient does not refill a bottle.
+- Host routes are `GET` and `PUT /api/party/plan`, `POST /api/party/plan/preview` and `POST /api/party/plan/start?version=…`. A stale version cannot save or start. Starting requires a saved menu and a closed bar. Start the menu before selecting Social to keep it curated. Editing the draft leaves a live menu intact. Settings retains the quick start flow.
 
 ### Guest Ordering (Party Mode)
 - Party mode activation with session naming and menu curation
-- Standalone mobile guest menu at /menu. Orders require an active session and a drink on its menu.
+- End Party shows a confirmation with the latest open ticket count. Confirmation closes all unfinished tickets. The host screen passes the displayed session ID for End Party and Last Call. The server rejects a different session under the lifecycle lock. Older callers without an ID retain their previous behavior.
+- Settings shows the saved tip handle even while closed. Closed menus and the HomeHub invitation projection omit its value.
+- Use HomeHub’s invitation and `/guest/bar` on isolated Wi-Fi. Music & lights stays in HomeHub. Returning to Bar restores the tab’s ticket through the gateway. The light menu uses local icons without fetching host photos.
+- The standalone `/menu` is for trusted devices only. It shows recipe photos or illustrations and reads the party name, Last Call, optional tip handle and drink list together. A numeric ticket in tab storage restores progress for that party. Ticket numbers alone do not provide access control. Never expose the host app to guest Wi-Fi.
+- Both menus support search by drink, category or glass, a mocktail filter, name and optional request. Orders require an active session and a drink on its menu. Guests follow Sent → Making → Ready → Served and can order again after delivery or cancellation.
 - Order queue: Pending → Making → Ready → Delivered with state machine
-- Live polling (5s) for both guest status tracking and host kanban
-- Stock deduction (~3% per bottle) on order completion — matches bottles anywhere in the recipe ingredient's lineage (self, ancestors, descendants)
+- Guest status polls every five seconds. The host queue and Bartender poll every 2.5 seconds.
+- On delivery with stock deduction enabled, claim the order transition once and apply one serving in the same transaction. Reserve lines with fewer bottle choices first. Prefer exact matches, then descendants or equivalent juices, using lower bottle IDs first within each group. Split a pour across bottles if needed. Recipe details and Bartender show the matched bottles. A shortage uses up the available amount without taking stock below zero.
+- Use measurable recipe volumes for automatic deduction. Optional ingredients, garnishes, substitutions and units without a defined volume require manual adjustment if used. Batch previews calculate shortages without changing inventory.
 - Party analytics: drinks served, unique guests, most popular, peak hour
 - Party history with past session stats
 - QR code and copyable link based on the current origin. Guests need network access.
 - Venmo tip jar on guest menu
 
 ### Bartender Mode
-- Chrome-less `/bartender` route outside the host Layout — full iPad viewport, no nav
-- Focus view on one order at a time: oldest `making` → oldest `ready` → oldest `pending`
-- Auto-advances to the next order on delivery
-- Parsed numbered steps, ingredient list with scaled amounts, recipe-color-tinted UI
-- Big 72px action buttons: Start Making → Mark Ready → Delivered (+stock deduction)
-- Inline step timers: shake/stir/blend/muddle keywords trigger an in-step countdown pill (default durations 15/30/20/10 s, overridden by explicit "for N seconds" in the step text)
-- Circular SVG progress ring, two-tone Web Audio API beep on completion, long-press to reset
-- Timer completion auto-checks the step as done
-- "Up Next" strip on the right previews the next queued orders
-- Nav link appears next to Orders while party mode is active
+- Desktop Orders groups waiting, making and ready tickets in columns. Phones put ready drinks first. Open a ticket from Orders or Discover to focus it in `/bartender?ticket=<id>`. Use the ticket picker or queue to switch. New arrivals do not replace the selected order.
+- Bartender shows guest requests, bottle matches, one-serving quantities in the recipe's units and ordered steps. When the current ticket leaves the queue, select the oldest making order, then ready, then waiting.
+- Start making → Mark ready → Serve. Only Serve completes delivery and requests stock deduction. Cancellation requires confirmation. After a connection failure, changes wait for a fresh queue.
+- While making a drink, start, pause, resume or reset a step timer. Shake, stir, blend and muddle default to 15, 30, 20 and 10 seconds. Explicit seconds or minutes take precedence. Ranges use the upper bound.
+- Checked steps and timer deadlines stay in the host tab's session storage across reloads and ticket switches. They do not sync across devices. Orders and Bartender show completion alerts and attempt a chime if the browser allows it. Leaving these views or suspending the browser can delay alerts. Completing a timer checks the step without advancing the order.
 
 ### HomeHub integration
 
@@ -126,13 +139,14 @@ The standalone service runs on port 8001. HomeHub reads a summary and can reques
 - `GET/PUT/DELETE /api/recipes/{id}` — CRUD
 - `POST /api/recipes/{id}/favorite` — Toggle favorite
 - `GET /api/recipes/{id}/scale` — Batch scaling
-- `GET /api/recipes/{id}/availability` — Ingredient availability check
+- `GET /api/recipes/{id}/availability?servings=1` — Per-line stock, bottle matches and volume shortfalls for 1–50 servings
 - `GET /api/recipes/{id}/similar` — Similar cocktails
 
 ### Suggestions
 - `GET /api/suggestions` — Recipes ranked by availability
 - `GET /api/suggestions/random` — Random makeable cocktail
 - `GET /api/suggestions/shopping-list` — Shopping maximizer
+- `GET /api/preferences/shopping` and `PUT /api/preferences/shopping/{ingredient_id}?saved=true|false` — Host shopping picks
 - `GET /api/suggestions/cocktail-of-the-day` — Featured daily pick (stable per day)
 
 ### Party Mode
@@ -141,7 +155,7 @@ The standalone service runs on port 8001. HomeHub reads a summary and can reques
 - `POST /api/party/deactivate` — End party
 - `POST /api/party/last-call` — 15-minute wind-down
 - `GET /api/party/options` — All recipe names, IDs and categories for the host
-- `GET /api/party/menu` — Recipes on party menu
+- `GET /api/party/menu` — Trusted menu with party details and recipes, excluding host order counts
 - `GET /api/party/history` — Past sessions with stats
 - `GET /api/party/stats` — Live analytics
 - `PUT /api/party/venmo` — Update Venmo username
@@ -170,6 +184,7 @@ The standalone service runs on port 8001. HomeHub reads a summary and can reques
 | Order Queue | `/orders` | Host app (party mode only) |
 | Bartender Mode | `/bartender` | Standalone (no nav, party mode only) |
 | Settings | `/settings` | Host app |
+| Party planner | `/plan` | Shared draft, menu, servings and shopping |
 | Guest Menu | `/menu` | Standalone (no nav) |
 
 ## Architecture

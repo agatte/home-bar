@@ -43,6 +43,36 @@ async def test_guest_menu_and_ready_queue(client, sample_recipes):
     assert (await client.get("/api/orders")).json()["orders"][0]["status"] == "cancelled"
 
 
+async def test_local_menu_has_one_party_snapshot(client, sample_recipes):
+    path = "/api/party/menu"
+    drink = sample_recipes["daiquiri"]
+    await client.put("/api/party/venmo", json={"username": "demo"})
+    assert (await client.get("/api/party")).json()["venmo_username"] == "demo"
+    assert (await client.get(path)).json()["venmo_username"] is None
+    start = await client.post("/api/party/activate", json={"name": "Garden", "menu_recipe_ids": [drink.id]})
+    menu = (await client.get(path)).json()
+    assert menu["session_id"] == start.json()["session"]["id"]
+    assert menu["name"] == "Garden" and menu["venmo_username"] == "demo"
+    assert "session" not in menu and "order_counts" not in menu
+    assert [item["id"] for item in menu["recipes"]] == [drink.id]
+    assert "venmo_username" not in (await client.get("/api/party/guest-menu")).json()
+    await client.post("/api/party/deactivate")
+    assert (await client.get(path)).json() == {
+        "active": False, "session_id": None, "name": None, "last_call": False,
+        "venmo_username": None, "recipes": [], "count": 0,
+    }
+
+
+async def test_stale_host_controls_cannot_close_a_new_party(client):
+    first = (await client.post("/api/party/activate")).json()["session"]["id"]
+    assert (await client.post(f"/api/party/deactivate?session_id={first}")).is_success
+    second = (await client.post("/api/party/activate")).json()["session"]["id"]
+    for action in ("deactivate", "last-call"):
+        assert (await client.post(f"/api/party/{action}?session_id={first}")).status_code == 409
+    state = (await client.get("/api/party")).json()
+    assert state["session"]["id"] == second and not state["last_call"]
+
+
 async def test_invited_menu_and_ticket_projection(client, sample_recipes):
     path = "/api/party/guest-menu"
     closed = {"active": False, "session_id": None, "name": None, "last_call": False, "recipes": []}
