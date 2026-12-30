@@ -27,6 +27,12 @@ Use Python 3.12 or 3.13 and Node 24. From a fresh checkout create a virtual envi
 
 The database is `data/home_bar.db` inside each installation. A root-level database is unused. Never replace the deployed database with a workstation copy.
 
+## Track pantry ingredients
+
+In **My Bar → Add item**, use **On hand** for basics like sugar when the exact amount does not matter. For fruit, choose **Count**. Weight uses grams and liquids use milliliters. Existing entries keep their old measurements until edited. If a tracked ingredient is also checked in **Settings → Household staples**, uncheck it there to enable deductions.
+
+**Party Mode → Almost ready** lists drinks missing one ingredient. **Discover → Shopping list** ranks those ingredients by how many recipes they could unlock. Review alternatives before adding them to a custom menu.
+
 ## Host with HomeHub
 
 1. For a quick party, open **Settings → Party Mode**. Review **Ready to make** and tap **Start Party**. Use **Customize menu** to include adjusted swaps or drinks you have checked manually. Water and ice are automatic. Choose other basics under **Settings → Household staples**. For a planned event, choose **Host a party** or send the guest count from HomeHub Household. Adjust servings, check shopping, **Save plan** and then **Start this menu**. Saving alone leaves ordering closed.
@@ -46,7 +52,7 @@ For the six-phase redesign use the [coordinated release checklist](docs/RELEASE.
 
 1. Verify authorization, green checks, a clean server checkout and the intended `main` revision. Check `/api/status` and avoid interrupting a party. Record the old revision. Make and verify a private SQLite online backup outside the checkout.
 2. In the server checkout, fetch `origin main`, compare the tested revision to `origin/main` and fast-forward with `git merge --ff-only <tested-commit>`. Preserve the server's `.env` and data.
-3. Use `bash deploy/deploy.sh` to install dependencies, build the UI, restart only Home Bar and check health. If dependencies are already verified and unchanged, building in `frontend/` and restarting `home-bar` is sufficient. The backend caches the HTML at startup. The setup script is for first installation, not upgrades.
+3. The pantry tracking release adds two bottle columns at startup and updates imported recipes once. Preserve the verified pre-update checkpoint. Use `bash deploy/deploy.sh` to install dependencies, build the UI, restart only Home Bar and check health. If dependencies are already verified and unchanged, building in `frontend/` and restarting `home-bar` is sufficient. The backend caches the HTML at startup. The setup script is for first installation, not upgrades.
 4. With the bar closed, run `venv/bin/python deploy/verify.py` from the server checkout. It checks the running service, planner, guest closure, app pages and entry assets. Compare the active counts with HomeHub's `/api/bar/status`. Its cache lasts ten minutes and may serve older data on failure.
 5. If validation fails, retain the backup and use a reviewed corrective or revert commit. Verify database compatibility before serving an older version. Never restore over newer orders automatically.
 

@@ -125,12 +125,12 @@ async def get_live_stats(session: AsyncSession = Depends(get_session)) -> dict:
 async def menu_options(session: AsyncSession = Depends(get_session)) -> dict:
     """Show the full catalogue for planning and mark single-serving options."""
     suggestions = await suggestion_engine.get_suggestions(session, max_missing=None)
-    checks = {s["recipe"]["id"]: (s["availability"], s["reasons"]) for s in suggestions}
+    checks = {s["recipe"]["id"]: (s["availability"], s["reasons"], s["one_away"]) for s in suggestions}
     rows = await session.execute(select(Recipe.id, Recipe.name, Recipe.category).order_by(Recipe.name))
     recipes = []
     for row in rows:
-        kind, reasons = checks.get(row.id, ("review", ["No required ingredients listed"]))
-        recipes.append(dict(row._mapping, ready=kind == "ready", availability=kind, reasons=reasons))
+        kind, reasons, gap = checks.get(row.id, ("review", ["No required ingredients listed"], None))
+        recipes.append(dict(row._mapping, ready=kind == "ready", availability=kind, reasons=reasons, one_away=gap))
     return {"recipes": recipes}
 
 

@@ -10,6 +10,7 @@ recipes = [
     dict(
         id=i,
         ready=i <= 2,
+        one_away=10 if i == 4 else None,
         availability="ready" if i <= 2 else "swap" if i == 3 else "missing",
         reasons=[] if i <= 2 else ["Use rich syrup"] if i == 3 else ["Grapefruit not stocked"],
         name="Lemonade" if i == 1 else f"Grapefruit and honey fizz {i}",
@@ -157,6 +158,10 @@ with sync_playwright() as pw:
                 p.keyboard.press("Enter")
         p.goto("http://bar.test/settings")
         expect(p.locator(".menu-options label")).to_have_count(2)
+        p.get_by_role("button", name="Almost ready · 1").click()
+        expect(p.locator(".menu-options label")).to_have_count(1)
+        expect(p.get_by_text("Grapefruit not stocked")).to_be_visible()
+        p.get_by_role("button", name="Ready · 2", exact=True).click()
         p.get_by_text("Customize menu").click()
         expect(p.locator(".menu-options input:checked")).to_have_count(2)
         p.get_by_role("button", name="With swaps · 1").click()

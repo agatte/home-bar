@@ -24,6 +24,7 @@ from backend.rate_limit import limiter
 from backend.services import party_service
 from backend.services.barcode_service import BarcodeService
 from backend.services.cocktaildb_service import CocktailDBService
+from backend.services.house_recipes import update_catalogue
 from backend.services.seed_data import seed_ingredients
 
 app_logger = logging.getLogger("home_bar.main")
@@ -40,6 +41,7 @@ async def lifespan(app: FastAPI):
     # Seed ingredient hierarchy
     async with async_session() as session:
         await seed_ingredients(session)
+        await update_catalogue(session)
         # A restart stops the in-process fade. Leave the party open for the host.
         current = await party_service.get_current(session)
         if current.get("last_call"):

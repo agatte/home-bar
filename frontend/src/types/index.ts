@@ -1,4 +1,6 @@
+export type StockUnit = 'ml' | 'count' | 'g' | 'on_hand';
 export interface Ingredient {
+  suggested_unit?: StockUnit;
   id: number;
   name: string;
   category: string;
@@ -9,6 +11,8 @@ export interface Ingredient {
 }
 
 export interface Bottle {
+  stock_unit?: StockUnit;
+  quantity?: number | null;
   staple?: boolean;
   id: number;
   name: string;
@@ -77,7 +81,7 @@ export interface MissingIngredient {
 
 export type Readiness = 'ready' | 'swap' | 'review' | 'missing';
 export type MenuOption = Pick<Recipe, 'id' | 'name' | 'category'> & {
-  ready: boolean; availability: Readiness; reasons: string[];
+  ready: boolean; one_away?: number | null; availability: Readiness; reasons: string[];
 };
 
 export interface RecipeSuggestion {
@@ -100,6 +104,9 @@ export interface IngredientAvailability {
   bottles?: { id: number; name: string }[];
   required_ml?: number | null;
   short_ml?: number;
+  stock_unit?: StockUnit;
+  required_amount?: number | null;
+  short_amount?: number;
   staple?: boolean;
   adjusted?: boolean;
   ingredient_id: number;

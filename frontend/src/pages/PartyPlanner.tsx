@@ -15,12 +15,12 @@ type Plan = { name: string; version: number; guests: number; rounds: number;
 type Item = { id: number; name: string };
 type Report = {
   total: number; servings: Record<number, number>; incomplete: string[];
-  ingredients: (Item & { need: number; short: number })[];
+  ingredients: (Item & { unit: string; need: number; short: number })[];
   manual: (Item & { kind: string; amount: number | null; unit: string; stocked: boolean })[];
 };
 const path = '/api/party/plan';
 const initial: Plan = { name: '', version: 0, guests: 8, rounds: 2, drinks: [] };
-const ml = (amount: number) => Math.ceil(amount - 1e-7) + ' ml';
+const measure = (amount: number, unit: string) => unit === 'count' ? Number(amount.toFixed(2)) + ' items' : Math.ceil(amount - 1e-7) + ' ' + unit;
 const valid = (n: number, max: number) => Number.isInteger(n) && n >= 1 && n <= max;
 
 export default function PartyPlanner() {
@@ -146,7 +146,7 @@ function Editor({ saved, recipes }: { saved: Plan | null; recipes: Recipe[] }) {
         <div className="plan-choices">
           {choices.map(r => <button key={r.id} aria-label={'Add ' + r.name} disabled={plan.drinks.length >= 100}
             onClick={() => edit({ drinks: [...plan.drinks, { id: r.id, servings: null }] })}>
-            <span>{r.name}<small>{r.category} · {groups[r.availability]}</small>{r.reasons?.map((reason, i) => <small key={i}>{reason}</small>)}</span><em>＋</em></button>)}
+            <span>{r.name}<small>{r.category} · {r.one_away != null ? "Almost ready" : groups[r.availability]}</small>{r.reasons?.map((reason, i) => <small key={i}>{reason}</small>)}</span><em>＋</em></button>)}
           {!choices.length && <p>{recipes.length ? 'No more matching drinks.' : 'Add recipes in Settings to begin.'}</p>}
         </div>
         {plan.drinks.length >= 100 && <p>Menu limit reached · 100 drinks</p>}
@@ -184,8 +184,8 @@ function Supplies({ report }: { report: Report }) {
   return <>
     <div className="plan-total" role="status">{report.total} servings · {gaps.length} measured {gaps.length === 1 ? 'shortage' : 'shortages'}</div>
     {report.incomplete.map(name => <p role="alert" key={name}>{name} has no ingredient details. Check the recipe.</p>)}
-    {gaps.map(i => <div className="plan-row supply" key={i.id}>
-      <div><b>{i.name}</b><small>Buy {ml(i.short)} more</small></div>{toggle(i)}
+    {gaps.map(i => <div className="plan-row supply" key={i.id + i.unit}>
+      <div><b>{i.name}</b><small>Buy {measure(i.short, i.unit)} more</small></div>{toggle(i)}
     </div>)}
     {!!report.manual.length && <>
       <h3>Check by hand</h3>
@@ -198,9 +198,9 @@ function Supplies({ report }: { report: Report }) {
     {(!!gaps.length || !!report.manual.length) && <p>Save ingredients to Discover’s shopping list. Tap Saved to check off. Quantities stay here.</p>}
     {!!report.ingredients.length && <>
       <h3>Ingredient totals</h3>
-      <p>Volumes rounded up to the nearest ml. Each bottle counts once.</p>
-      {report.ingredients.map(i => <div className="plan-row supply" key={i.id}>
-        <span>{i.name}<small>{ml(i.need - i.short)} from stock</small></span><b>{ml(i.need)}</b>
+      <p>Weights and volumes round up to whole grams and ml.</p>
+      {report.ingredients.map(i => <div className="plan-row supply" key={i.id + i.unit}>
+        <span>{i.name}<small>{measure(i.need - i.short, i.unit)} from stock</small></span><b>{measure(i.need, i.unit)}</b>
       </div>)}
     </>}
   </>;

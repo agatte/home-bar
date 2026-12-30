@@ -72,9 +72,10 @@ async def set_shopping(ingredient_id: int, saved: bool, session: AsyncSession = 
 
 @router.get("/staples")
 async def staples(session: AsyncSession = Depends(get_session)):
-    ids = await inventory_service.staple_ids(session)
+    setting = await session.get(AppSetting, "pantry")
+    selected = set(setting.value["names"]) if setting else set()
     ingredients = await session.scalars(select(Ingredient).order_by(Ingredient.name))
-    return {"items": [{"name": i.name, "enabled": i.id in ids} for i in ingredients
+    return {"items": [{"name": i.name, "enabled": i.name.strip().casefold() in selected} for i in ingredients
                       if i.name.strip().casefold() in inventory_service.PANTRY]}
 
 

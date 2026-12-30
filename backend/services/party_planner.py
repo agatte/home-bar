@@ -56,10 +56,10 @@ async def preview(session: AsyncSession, plan: PartyPlan):
         pour = pours.get(line.id)
         source = pour.swap if pour and pour.swap else line.ingredient
         iid, name = source.id, source.name
-        if pour and pour.required_ml is not None:
-            item = measured.setdefault(iid, {"id": iid, "name": name, "need": 0, "short": 0})
-            item["need"] += pour.required_ml
-            item["short"] += pour.remaining_ml
+        if pour and pour.required is not None:
+            item = measured.setdefault((iid, pour.unit), {"unit": pour.unit, "id": iid, "name": name, "need": 0, "short": 0})
+            item["need"] += pour.required
+            item["short"] += pour.short
         else:
             kind = "Garnish" if line.is_garnish else "Optional" if line.is_optional else "Check"
             unit = (line.unit or "").strip().lower()

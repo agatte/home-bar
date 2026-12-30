@@ -75,10 +75,11 @@ _ML = {
 
 @dataclass
 class Pour:
-    required_ml: float | None
-    remaining_ml: float
+    required: float | None
+    short: float
     bottles: list[Bottle]
     swap: Ingredient | None = None
+    unit: str = "ml"
 
 
 DEFAULT_STAPLES = {
@@ -95,6 +96,7 @@ ALIASES = {
     "club soda": "soda water", "carbonated water": "soda water",
 }
 BRANDS = {
+    "pepsi cola": "cola", "coca-cola": "cola",
     "maker's mark": "bourbon", "bulleit bourbon": "bourbon",
     "tito's vodka": "vodka", "absolut vodka": "vodka",
 }
@@ -114,7 +116,9 @@ async def staple_ids(session, ingredients=None) -> set[int]:
         ingredients = await session.scalars(select(Ingredient))
     setting = await session.get(AppSetting, "pantry")
     names = DEFAULT_STAPLES | (PANTRY.intersection(setting.value["names"]) if setting else set())
-    return {i.id for i in ingredients if i.name.strip().casefold() in names}
+    unlimited = await session.scalars(select(Bottle.ingredient_id).where(
+        Bottle.is_active.is_(True), Bottle.stock_unit == "on_hand"))
+    return set(unlimited) | {i.id for i in ingredients if i.name.strip().casefold() in names}
 
 
 class StockIndex(dict[int, list[Bottle]]):
@@ -122,6 +126,8 @@ class StockIndex(dict[int, list[Bottle]]):
         super().__init__((iid, []) for iid in staples)
         self.staples = staples
         self.swaps: dict[int, tuple[Ingredient, float]] = {}
+        self.names: dict[int, str] = {}
+        self.by_name: dict[str, Ingredient] = {}
 
 
 async def stock_index(session: AsyncSession) -> StockIndex:
@@ -134,6 +140,8 @@ async def stock_index(session: AsyncSession) -> StockIndex:
     )
     index = StockIndex(await staple_ids(session, ingredients.values()))
     by_name = {i.name.strip().casefold(): i for i in ingredients.values()}
+    index.by_name = by_name
+    index.names = {i.id: name for name, i in by_name.items()}
     for name, strength in SYRUPS.items():
         other = next(k for k in SYRUPS if k != name)
         if name in by_name and other in by_name:
@@ -168,64 +176,100 @@ async def stock_index(session: AsyncSession) -> StockIndex:
     return index
 
 
+def _measure(index, line, count):
+    unit = (line.unit or "").lower().strip().rstrip(".")
+    name = index.names.get(line.ingredient_id)
+    if unit in {"whole", "piece", "pieces", "count", "each"} or (
+        not unit and name and ingredient_service.suggested_unit(index.by_name[name]) == "count"
+    ):
+        return "count", (line.amount or 0) * count or None
+    if unit in {"g", "gram", "grams", "kg"}:
+        return "g", (line.amount or 0) * count * (1000 if unit == "kg" else 1) or None
+    # House estimates for granulated sugar. A teaspoon or a small cube is about 4 g.
+    if name == "sugar":
+        factor = {"tsp": 4, "tbsp": 12, "cube": 4, "cubes": 4}.get(unit)
+        if "cube" in (line.original_text or "").lower():
+            factor = 4
+        return "g", (line.amount or 0) * (factor or 0) * count or None
+    return "ml", (line.amount or 0) * _ML.get(unit, 0) * count or None
+
+
+def _alternatives(index, line, pour):
+    name = index.names.get(line.ingredient_id)
+    if line.ingredient_id in index.swaps and pour.unit == "ml":
+        yield index.swaps[line.ingredient_id]
+    if name == "blended whiskey" and pour.unit == "ml":
+        yield index.by_name.get("bourbon"), 1
+    if name == "sugar" and pour.unit == "g":
+        for syrup, sweetness in SYRUPS.items():
+            yield index.by_name.get(syrup), 1.6 / sweetness
+    if pour.unit == "count" and "juice of" in (line.original_text or "").lower():
+        for fruit, estimate in (("lemon", 30), ("lime", 22.5)):
+            if name == fruit:
+                yield index.by_name.get(fruit + " juice") or index.by_name.get("fresh " + fruit + " juice"), estimate
+
+
 def plan_pours(index: StockIndex, lines: list[RecipeIngredient], servings: int | dict[int, int] = 1):
-    """Reserve specific requirements first, sharing each bottle's capacity across lines."""
+    """Reserve exact requirements first, then try full measured alternatives."""
     remaining: dict[Bottle, float] = {}
     pours: dict[int, Pour] = {}
+    pending = []
     required = [ri for ri in lines if not ri.is_optional and not ri.is_garnish]
     for ri in sorted(required, key=lambda r: (len(index.get(r.ingredient_id, [])), r.id)):
         options = index.get(ri.ingredient_id, [])
-        factor = _ML.get((ri.unit or "").lower().strip().rstrip("."))
         count = servings[ri.recipe_id] if isinstance(servings, dict) else servings
-        amount = ri.amount * factor * count if factor and ri.amount and ri.amount > 0 else None
-        pour = Pour(amount, amount or 0, [])
+        unit, amount = _measure(index, ri, count)
+        if not amount or amount <= 0 or (options and not any(b.stock_unit == unit for b in options)):
+            amount = None
+        pour = Pour(amount, amount or 0, [], unit=unit)
         pours[ri.id] = pour
         if ri.ingredient_id in index.staples:
-            pour.remaining_ml = 0
+            pour.short = 0
             continue
         if amount is None:
             pour.bottles = options[:1]
             continue
-        if ri.ingredient_id in index.swaps:
-            trial = remaining.copy()
-            _reserve(options, pour, trial)
-            if pour.remaining_ml:
-                # Leave the partial balance untouched until we know if a full swap fits.
-                pours[ri.id] = Pour(amount, amount, [])
-            else:
-                remaining = trial
+        alternatives = list(_alternatives(index, ri, pour))
+        trial = remaining.copy() if alternatives else remaining
+        _reserve(options, pour, trial)
+        if alternatives and pour.short:
+            pending.append((ri, alternatives))
         else:
-            _reserve(options, pour, remaining)
+            remaining = trial
 
-    # Protect exact requirements first. Only use a swap for a full measured pour.
-    for ri in required:
-        pour = pours[ri.id]
-        if not pour.remaining_ml or ri.ingredient_id not in index.swaps:
-            continue
-        other, ratio = index.swaps[ri.ingredient_id]
-        amount = pour.required_ml * ratio
-        candidate = Pour(amount, amount, [], other)
-        trial = remaining.copy()
-        _reserve(index.get(other.id, []), candidate, trial)
-        if not candidate.remaining_ml:
-            pours[ri.id], remaining = candidate, trial
+    for ri, alternatives in pending:
+        original = pours[ri.id]
+        for other, ratio in alternatives:
+            if not other or other.id not in index:
+                continue
+            amount = original.required * ratio
+            candidate = Pour(amount, amount, [], other)
+            trial = remaining.copy()
+            _reserve(index[other.id], candidate, trial)
+            if not candidate.short:
+                pours[ri.id], remaining = candidate, trial
+                break
         else:
-            _reserve(index.get(ri.ingredient_id, []), pour, remaining)
+            original.short = original.required
+            original.bottles.clear()
+            _reserve(index.get(ri.ingredient_id, []), original, remaining)
     return pours, remaining
 
 
 def _reserve(options, pour, remaining):
     for bottle in options:
-        balance = bottle.remaining_ml
+        if bottle.stock_unit != pour.unit:
+            continue
+        balance = bottle.remaining_ml if bottle.stock_unit == "ml" else bottle.quantity
         if balance is None:
             balance = bottle.volume_ml * bottle.current_amount_pct / 100
         available = remaining.get(bottle, balance)
         if available <= 0:
             continue
-        used = min(available, pour.remaining_ml)
+        used = min(available, pour.short)
         remaining[bottle] = available - used
         pour.bottles.append(bottle)
-        pour.remaining_ml -= used
-        if pour.remaining_ml < 1e-6:
-            pour.remaining_ml = 0
+        pour.short -= used
+        if pour.short < 1e-6:
+            pour.short = 0
             break

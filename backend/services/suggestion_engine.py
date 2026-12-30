@@ -68,9 +68,9 @@ def _resolve_ingredient_status(
                      → ignored → rare → missing.
     """
     if pour.swap:
-        return ("substitute", pour.swap.name, f"Use ≈ {pour.required_ml:.1f} ml for similar sweetness.")
+        return ("substitute", pour.swap.name, f"Use ≈ {pour.required:.1f} ml. Adjust to taste.")
     if ingredient_id in stock:
-        if pour.remaining_ml:
+        if pour.short:
             return ("missing", None, None)
         return ("have", None, None)
 
@@ -130,11 +130,21 @@ async def build_substitution_map(
             "notes": sub.notes,
         })
 
+    names = {i.name.casefold(): i for i in all_ings.values()}
+    for need, alternative, note in (
+        ("coffee", "espresso", "Dilute espresso with water to the recipe volume. Check strength manually."),
+        ("angostura bitters", "orange bitters", "Different flavor. Check the number of dashes by hand."),
+    ):
+        if need in names and alternative in names:
+            other = names[alternative]
+            sub_map.setdefault(names[need].id, []).append({
+                "substitute_id": other.id, "name": other.name, "notes": note,
+            })
     return sub_map
 
 
 def manual_quantity(pour):
-    return pour.required_ml is None and bool(pour.bottles)
+    return pour.required is None and bool(pour.bottles)
 
 
 def line_check(name, status, pour, substitute, notes):
@@ -143,8 +153,8 @@ def line_check(name, status, pour, substitute, notes):
     if status == "substitute":
         return "review", f"Check {substitute} for {name} before pouring."
     if status != "have":
-        if pour.bottles and pour.remaining_ml:
-            return "missing", f"{name} short by ≈ {pour.remaining_ml:.1f} ml"
+        if pour.bottles and pour.short:
+            return "missing", f"{name} short by ≈ {pour.short:.1f} {pour.unit}"
         return "missing", f"{name} not stocked"
     if manual_quantity(pour):
         return "review", f"Check quantity of {name}"
@@ -255,6 +265,7 @@ async def get_suggestions(
             continue
 
         checks = []
+        gaps = set()
         matched = 0
         truly_missing_count = 0
         rare_required_count = 0
@@ -273,7 +284,10 @@ async def get_suggestions(
                 rare_threshold=rare_threshold,
             )
 
-            checks.append(line_check(all_ings[ing_id].name, status, pours[ri.id], sub_name, sub_notes))
+            check = line_check(all_ings[ing_id].name, status, pours[ri.id], sub_name, sub_notes)
+            checks.append(check)
+            if check[0] == "missing":
+                gaps.add(ing_id)
             # 'rare' and 'ignored' are effectively optional — skip them from the
             # required count so they don't drag the recipe toward "unmakeable",
             # but track rare for down-rank scoring.
@@ -315,6 +329,9 @@ async def get_suggestions(
         availability = max((kind for kind, _ in checks), key=rank.index)
         suggestions.append({
             "availability": availability,
+            "one_away": next(iter(gaps)) if len(gaps) == 1 and all(
+                kind in ("ready", "missing") for kind, _ in checks
+            ) else None,
             "reasons": [reason for _, reason in checks if reason],
             "recipe": {**_recipe_summary(recipe), "flavors": tags},
             "shared_flavors": [tag for tag in tags if tag in favorite_tags],
@@ -412,50 +429,12 @@ async def get_shopping_list(
     session: AsyncSession,
     rare_threshold: int = RARE_THRESHOLD,
 ) -> list[dict]:
-    """Return ingredients ranked by how many recipes they'd unlock if purchased.
-
-    Only counts recipes whose only truly-missing ingredient is the one in question
-    — rare and ignored ingredients are effectively-have for this calculation, so
-    we don't recommend buying things you'd auto-skip anyway.
-    """
-    stock = await inventory_service.stock_index(session)
-    sub_map = await build_substitution_map(session)
+    """Rank distinct one-ingredient gaps, including rare ingredients."""
     all_ings = await _load_all_ingredients(session)
-    usage_map = await get_ingredient_usage(session)
-    ignored_ids = await preferences_service.get_ignored_ingredient_ids(session)
-
-    result = await session.execute(
-        select(Recipe).options(selectinload(Recipe.ingredients))
-    )
-    recipes = result.scalars().all()
-
     unlock_map: dict[int, list[str]] = {}
-
-    for recipe in recipes:
-        pours, _ = inventory_service.plan_pours(stock, recipe.ingredients)
-        required = [
-            ri for ri in recipe.ingredients
-            if not ri.is_optional and not ri.is_garnish
-        ]
-
-        missing_ids: list[int] = []
-        for ri in required:
-            status, _, _ = _resolve_ingredient_status(
-                ri.ingredient_id,
-                stock=stock, pour=pours[ri.id],
-                sub_map=sub_map,
-                all_ings=all_ings,
-                usage_map=usage_map,
-                ignored_ids=ignored_ids,
-                rare_threshold=rare_threshold,
-            )
-            if status == "missing":
-                missing_ids.append(ri.ingredient_id)
-
-        # Only count recipes that are 1 truly-missing ingredient away from makeable
-        if len(missing_ids) == 1:
-            unlock_map.setdefault(missing_ids[0], []).append(recipe.name)
-
+    for row in await get_suggestions(session, max_missing=None, rare_threshold=rare_threshold):
+        if row["one_away"] is not None:
+            unlock_map.setdefault(row["one_away"], []).append(row["recipe"]["name"])
     items = []
     for ing_id, recipe_names in unlock_map.items():
         ing = all_ings.get(ing_id)
@@ -467,7 +446,7 @@ async def get_shopping_list(
             "unlocked_recipes": sorted(recipe_names),
         })
 
-    items.sort(key=lambda x: -x["unlocks_count"])
+    items.sort(key=lambda x: (-x["unlocks_count"], x["ingredient_name"]))
     return items
 
 
@@ -536,8 +515,11 @@ async def get_recipe_availability(
             "staple": ing_id in stock.staples,
             "adjusted": bool(pours[ri.id].swap),
             "bottles": [{"id": b.id, "name": b.name} for b in pours[ri.id].bottles],
-            "required_ml": pours[ri.id].required_ml,
-            "short_ml": pours[ri.id].remaining_ml,
+            "required_ml": pours[ri.id].required if pours[ri.id].unit == "ml" else None,
+            "short_ml": pours[ri.id].short if pours[ri.id].unit == "ml" else 0,
+            "stock_unit": pours[ri.id].unit,
+            "required_amount": pours[ri.id].required,
+            "short_amount": pours[ri.id].short,
             "status": status,
             "substitute_name": sub_name,
             "substitute_notes": sub_notes,

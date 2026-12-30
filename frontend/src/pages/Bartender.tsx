@@ -54,9 +54,9 @@ function Preparation({ order, service }: { order: Order; service: Service }) {
                   <div>{item?.adjusted ? item.substitute_name : i.ingredient_name}
                     {i.is_optional ? <small>Optional</small> : item && !stock.error &&
                       <small className={item.status === 'have' ? '' : 'stock-warning'}>
-                        {item.staple ? 'Household staple' : item.adjusted ? 'For ' + i.ingredient_name + ' · ' + source :
+                        {item.staple ? 'On hand · No deduction' : item.adjusted ? 'For ' + i.ingredient_name + ' · ' + source :
                           item.status === 'substitute' ? 'Check swap · ' + item.substitute_name :
-                          item.status !== 'have' ? 'Check stock' : item.required_ml == null ? 'Check quantity · ' + source : source}
+                          item.status !== 'have' ? 'Check stock' : item.required_amount == null ? 'Check quantity · ' + source : source}
                       </small>}
                   </div>
                   <strong>{item?.adjusted ? '≈ ' + item.required_ml?.toFixed(1) + ' ml' : i.amount != null ? [formatAmount(i.amount), i.unit].filter(Boolean).join(' ') : i.original_text || i.unit || '—'}</strong>

@@ -185,11 +185,8 @@ def normalize_measurement(raw: str) -> tuple[Optional[float], Optional[str]]:
     if "garnish" in lower:
         return None, "garnish"
     if "juice of" in lower:
-        # "Juice of 1 Lemon" -> amount=1
-        match = re.search(r"(\d+(?:\.\d+)?)", text)
-        if match:
-            return float(match.group(1)), "whole"
-        return 1.0, "whole"
+        quantity = lower.split("juice of", 1)[1].strip()
+        return normalize_measurement(quantity)[0] or 1.0, "whole"
 
     # Replace unicode fractions
     for char, val in _UNICODE_FRACTIONS.items():
@@ -237,6 +234,25 @@ def normalize_measurement(raw: str) -> tuple[Optional[float], Optional[str]]:
     unit = _extract_unit(remainder or "")
 
     return amount, unit
+
+
+def imported_garnish(ingredient, unit, text, instructions):
+    """Classify the use in this recipe, not just the catalogue shelf."""
+    text = text.casefold()
+    if unit == "garnish" or "garnish" in text:
+        return True
+    if "juice of" in text:
+        return False
+    name = ingredient.name.casefold().removeprefix("fresh ").removesuffix(" sprig")
+    if name in {"mint", "basil", "rosemary", "sage", "thyme", "cilantro"}:
+        if unit == "leaf" or "leaves" in text:
+            return False
+        if unit != "sprig" and any(word in instructions.casefold() for word in ("muddle", "blend", "crush", "press")):
+            return False
+    if unit in {"slice", "wedge", "piece"} and "muddle" in instructions.casefold():
+        if name in instructions.casefold().split("garnish")[0]:
+            return False
+    return ingredient.category == "garnish" or unit in ("twist", "slice", "wedge", "sprig", "leaf")
 
 
 def _extract_unit(text: str) -> Optional[str]:
@@ -582,10 +598,7 @@ async def import_recipes(
                 # Normalize measurement
                 amount, unit = normalize_measurement(measure)
 
-                # Detect garnishes
-                is_garnish = ingredient.category == "garnish" or (
-                    unit in ("garnish", "twist", "slice", "wedge", "sprig", "leaf")
-                )
+                is_garnish = imported_garnish(ingredient, unit, measure, recipe.instructions)
 
                 session.add(RecipeIngredient(
                     recipe_id=recipe.id,

@@ -1,5 +1,11 @@
 # Development journal
 
+## 2026-12-30 · Solid ingredients and one-ingredient gaps
+
+- My Bar suggests tracking units and keeps earlier liquid measurements intact. Count and gram balances follow preparation and delivery. On hand entries need no amount.
+- Added measured alternatives, manual flavor checks, six house recipes with duplicate protection, and targeted ingredient repairs for imported recipes. Almost ready and shopping recommendations use the same distinct gaps.
+- Local verification passed with 225 Python tests, four Node tests, both linters, a production build, synthetic Edge checks from 320 to 1366 pixels and a simulated HomeHub guest order through delivery and close. Verified repeat migration, retained stock, recipe repairs and duplicate protection on isolated records. No production data changed.
+
 ## 2026-12-30 · Household staples and party readiness
 
 - Corrected water labels on lemonade recipes, including older imports. Staples stay visible in prep and skip inventory deductions. Existing stock records stay intact.
