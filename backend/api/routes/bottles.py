@@ -102,8 +102,10 @@ async def list_bottles(
     if ingredient_id:
         child_ids = await ingredient_service.get_children_ids(session, ingredient_id)
         query = query.where(Bottle.ingredient_id.in_(child_ids))
+    staples = await inventory_service.staple_ids(session)
     if low_stock:
-        query = query.where(Bottle.current_amount_pct <= Bottle.low_stock_threshold)
+        query = query.where(Bottle.current_amount_pct <= Bottle.low_stock_threshold,
+                            Bottle.ingredient_id.not_in(staples))
 
     query = query.order_by(Bottle.name)
     result = await session.execute(query)
@@ -129,6 +131,7 @@ async def list_bottles(
     return {
         "bottles": [
             _bottle_dict(b, ing_map.get(b.ingredient_id), type_map.get(b.ingredient_id))
+            | {"staple": b.ingredient_id in staples}
             for b in bottles
         ],
         "count": len(bottles),

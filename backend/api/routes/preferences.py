@@ -7,7 +7,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from backend.database import get_session
 from backend.models import AppSetting, Ingredient
-from backend.services import preferences_service
+from backend.services import inventory_service, preferences_service
 
 router = APIRouter(prefix="/api/preferences", tags=["preferences"])
 
@@ -52,7 +52,7 @@ async def shopping(session: AsyncSession = Depends(get_session)) -> dict:
     keys = await session.scalars(select(AppSetting.key).where(
         AppSetting.key.startswith("shopping:"), AppSetting.value["saved"].as_boolean().is_(True)
     ))
-    ids = [int(key.split(":")[1]) for key in keys]
+    ids = {int(key.split(":")[1]) for key in keys} - await inventory_service.staple_ids(session)
     rows = await session.scalars(select(Ingredient).where(Ingredient.id.in_(ids)).order_by(Ingredient.name))
     return {"items": [{"id": item.id, "name": item.name} for item in rows]}
 
@@ -68,3 +68,24 @@ async def set_shopping(ingredient_id: int, saved: bool, session: AsyncSession = 
     ))
     await session.commit()
     return {"saved": saved}
+
+
+@router.get("/staples")
+async def staples(session: AsyncSession = Depends(get_session)):
+    ids = await inventory_service.staple_ids(session)
+    ingredients = await session.scalars(select(Ingredient).order_by(Ingredient.name))
+    return {"items": [{"name": i.name, "enabled": i.id in ids} for i in ingredients
+                      if i.name.strip().casefold() in inventory_service.PANTRY]}
+
+
+@router.put("/staples")
+async def set_staples(names: list[str], session: AsyncSession = Depends(get_session)):
+    selected = {name.strip().casefold() for name in names}
+    if not selected <= inventory_service.PANTRY:
+        raise HTTPException(422, "Choose from the pantry list")
+    statement = insert(AppSetting).values(key="pantry", value={"names": sorted(selected)})
+    await session.execute(statement.on_conflict_do_update(
+        index_elements=[AppSetting.key], set_={"value": statement.excluded.value}
+    ))
+    await session.commit()
+    return await staples(session)

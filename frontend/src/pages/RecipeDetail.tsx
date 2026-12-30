@@ -57,7 +57,7 @@ function Drink({ slug }: { slug: string }) {
 
   // Drink color accent
   const accentColor = recipe?.color_hex || undefined;
-  const needsReview = availability?.ingredients.some(i => i.status !== 'have' && i.status !== 'optional');
+  const needsReview = availability?.ingredients.some(i => i.status !== 'optional' && (i.status !== 'have' || (!i.staple && i.required_ml == null)));
 
   if (loading) return <p className="text-[var(--text-muted)] text-center py-20">Loading...</p>;
   if (error) return <>{back}<p role="alert">{error} <button className="bar-link" onClick={refetch}>Retry</button></p></>;
@@ -123,7 +123,7 @@ function Drink({ slug }: { slug: string }) {
                   }`} />
                   <span className="text-xs text-[var(--text-secondary)]">
                     {availability.truly_missing_count === 0
-                      ? needsReview ? 'Check substitutions or skipped ingredients' : availability.total_required ? 'In stock for ' + servings + (servings === 1 ? ' serving' : ' servings') : 'No required ingredients listed'
+                      ? needsReview ? 'Review ingredient amounts or swaps' : availability.total_required ? 'In stock for ' + servings + (servings === 1 ? ' serving' : ' servings') : 'No required ingredients listed'
                       : `${availability.truly_missing_count} short for ${servings} serving${servings === 1 ? "" : "s"}`
                     }
                   </span>
@@ -186,22 +186,23 @@ function Drink({ slug }: { slug: string }) {
                       {avail && <span className={`w-2 h-2 rounded-full shrink-0 ${statusDot}`}
                         title={
                           avail.status === 'substitute' ? `Use ${avail.substitute_name}`
-                          : avail.status === 'rare' ? 'Rarely used — usually omitted'
+                          : avail.status === 'rare' ? 'Not stocked · Rarely used'
                           : avail.status === 'ignored' ? 'On your ignore list'
                           : avail.status
                         } />}
                       <div className="min-w-0">
-                        <span className={`text-sm ${dimmed ? 'text-[var(--text-muted)] line-through decoration-stone-600' : 'text-[var(--text-primary)]'}`}>
+                        <span className={`text-sm ${dimmed ? 'text-[var(--text-muted)]' : 'text-[var(--text-primary)]'}`}>
                           {ri.ingredient_name}
                         </span>
-                        {avail?.status === 'have' && <p className="text-sm text-emerald-200">
+                        {avail?.staple && <p className="text-sm text-emerald-200">Household staple · No stock needed</p>}
+                        {avail?.status === 'have' && !avail.staple && <p className="text-sm text-emerald-200">
                           {avail.bottles?.map(b => b.name + ' #' + b.id).join(' + ')}
                           {avail.required_ml == null && ' · Check quantity manually'}
                         </p>}
                         {ri.is_optional && <p className="text-sm text-[var(--text-muted)]">Optional{avail ? avail.in_stock ? ' · Stocked' : ' · Not stocked' : ''}</p>}
                         {avail?.status === 'substitute' && avail.substitute_name && (
                           <p className="text-sm text-amber-200 mt-0.5">
-                            Optional swap · {avail.substitute_name}
+                            {avail.adjusted ? 'Adjusted pour' : 'Check swap'} · {avail.substitute_name}
                             {avail.substitute_notes && <span className="text-[var(--text-muted)]"> — {avail.substitute_notes}</span>}
                           </p>
                         )}
@@ -209,14 +210,14 @@ function Drink({ slug }: { slug: string }) {
                           <p className="text-xs text-[var(--text-muted)] italic mt-0.5">Not stocked · Rarely used</p>
                         )}
                         {avail?.status === 'ignored' && (
-                          <p className="text-xs text-[var(--text-muted)] italic mt-0.5">On your ignore list</p>
+                          <p className="text-xs text-[var(--text-muted)] italic mt-0.5">Not stocked · On your ignore list</p>
                         )}
                         {avail?.status === 'missing' && <p className="text-sm text-amber-200">
                           {avail.in_stock && avail.short_ml ? 'Short by ≈ ' + Math.ceil(avail.short_ml) + ' ml' : 'Not stocked'}
                         </p>}
                         {avail && !['have', 'optional'].includes(avail.status) &&
                           <Link className="bar-link" to={'/inventory?find=' + encodeURIComponent(ri.ingredient_name)}>Check My Bar ›</Link>}
-                        {avail && avail.status !== 'have' && !shopping.error && (
+                        {avail && avail.status !== 'have' && !avail.staple && !shopping.error && (
                           <button className="save-ingredient" disabled={shopping.loading || shopping.busy}
                             aria-pressed={saved} onClick={() => shopping.change(ri.ingredient_id, !saved)}>
                             {saved ? '✓ On shopping list' : '+ Shopping list'}

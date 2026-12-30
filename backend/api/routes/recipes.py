@@ -8,7 +8,12 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from backend.api.schemas.recipes import RecipeCreate, RecipeUpdate
 from backend.database import get_session
 from backend.models import Ingredient, Recipe, RecipeIngredient
-from backend.services import flavors, ingredient_service, suggestion_engine
+from backend.services import (
+    flavors,
+    ingredient_service,
+    inventory_service,
+    suggestion_engine,
+)
 
 VALID_SORT_OPTIONS = {"name", "newest", "most_made", "fewest_ingredients"}
 
@@ -48,12 +53,12 @@ def _recipe_dict(recipe: Recipe, ingredients: list[dict] | None = None) -> dict:
 
 
 async def _get_recipe_ingredients(
-    session: AsyncSession, recipe_id: int
+    session: AsyncSession, recipe: Recipe
 ) -> list[dict]:
     """Get ingredients for a recipe with their names."""
     result = await session.execute(
         select(RecipeIngredient)
-        .where(RecipeIngredient.recipe_id == recipe_id)
+        .where(RecipeIngredient.recipe_id == recipe.id)
         .order_by(RecipeIngredient.sort_order)
     )
     items = result.scalars().all()
@@ -62,7 +67,7 @@ async def _get_recipe_ingredients(
     ing_result = await session.execute(
         select(Ingredient).where(Ingredient.id.in_(ing_ids)) if ing_ids else select(Ingredient).where(False)
     )
-    ing_map = {i.id: i.name for i in ing_result.scalars().all()}
+    ing_map = {i.id: inventory_service.recipe_label(recipe, i.name) for i in ing_result.scalars().all()}
 
     return [
         {
@@ -290,7 +295,7 @@ async def create_recipe(
     await session.commit()
     await session.refresh(recipe)
 
-    ingredients = await _get_recipe_ingredients(session, recipe.id)
+    ingredients = await _get_recipe_ingredients(session, recipe)
     return _recipe_dict(recipe, ingredients)
 
 
@@ -315,7 +320,7 @@ async def get_recipe(
     if not recipe:
         raise HTTPException(status_code=404, detail="Recipe not found")
 
-    ingredients = await _get_recipe_ingredients(session, recipe.id)
+    ingredients = await _get_recipe_ingredients(session, recipe)
     return _recipe_dict(recipe, ingredients)
 
 
@@ -366,7 +371,7 @@ async def update_recipe(
     await session.commit()
     await session.refresh(recipe)
 
-    ingredients = await _get_recipe_ingredients(session, recipe.id)
+    ingredients = await _get_recipe_ingredients(session, recipe)
     return _recipe_dict(recipe, ingredients)
 
 
@@ -414,7 +419,7 @@ async def scale_recipe(
     if not recipe:
         raise HTTPException(status_code=404, detail="Recipe not found")
 
-    ingredients = await _get_recipe_ingredients(session, recipe.id)
+    ingredients = await _get_recipe_ingredients(session, recipe)
 
     # Scale amounts
     for ing in ingredients:

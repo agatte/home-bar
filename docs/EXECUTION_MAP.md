@@ -17,7 +17,7 @@ The owner selected the [combined design](design/combined.html). The [design road
 
 Server verification passed. Initial owner review covered navigation, My Bar, Recipes and Discover. First recheck the phone editor with browser controls and keyboard visible. Track any remaining scrolling or tap delays by screen. Then test planning across two devices, the queue and timers, and the hosting checks below. Finish with a full rehearsal.
 
-Before the next physical trial, release the inventory-based menu and phone feedback fixes. Check that Settings and Social start from available drinks, that custom menus survive Social, and that empty stock never opens the full catalogue. Confirm stable servings controls, editor scroll boundaries, keyboard navigation and Tip Jar feedback on a real phone.
+The inventory menu and phone feedback release passed server checks. Next verify the household staples update with Lemonade, a syrup swap and a specialty mixer on phone and desktop. Check that Settings and Social start from available drinks, that custom menus survive Social, and that empty stock never opens the full catalogue. Confirm stable servings controls, editor scroll boundaries, keyboard navigation and Tip Jar feedback on a real phone.
 
 The next planned feature is [standalone PWA installation](DESIGN_ROADMAP.md#next-steps) on phone and desktop. Keep the ordinary browser experience usable throughout.
 

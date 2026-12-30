@@ -9,7 +9,7 @@
       "ingredients": [
         {"name": "Lemon Juice", "measure": "2 oz"},
         {"name": "Simple Syrup", "measure": "1 oz"},
-        {"name": "Hot Water", "measure": "4 oz"}
+        {"name": "Cold Water", "measure": "4 oz"}
       ]
     },
     {
@@ -87,7 +87,7 @@
         {"name": "Lemon Juice", "measure": "2 oz"},
         {"name": "Simple Syrup", "measure": "1 oz"},
         {"name": "Mint", "measure": "8 leaves"},
-        {"name": "Hot Water", "measure": "4 oz"}
+        {"name": "Water", "measure": "4 oz"}
       ]
     },
     {

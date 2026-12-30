@@ -24,17 +24,16 @@ export default function WhatCanIMake() {
     return (!favOnly || s.recipe.is_favorite) &&
       (category !== 'mocktail' || s.recipe.category === 'mocktail') &&
       (!flavor || s.recipe.flavors.includes(flavor)) &&
-      (missing === null || (s.truly_missing_count === missing && !s.rare_required_count &&
+      (missing === null || (s.truly_missing_count === missing && (missing !== 0 || s.availability === 'ready') && !s.rare_required_count &&
         !s.ignored_required_count && !s.missing_ingredients.some(i => i.has_substitute))) &&
       terms.every(term => fields.some(name => name.toLowerCase().includes(term)));
   });
-  const ready = matches.filter(s => !s.missing_ingredients.length && !s.rare_required_count && !s.ignored_required_count);
+  const ready = matches.filter(s => s.availability === 'ready');
   const related = ready.find(s => !s.recipe.is_favorite && s.shared_flavors.length);
   const today = ready.find(s => s.recipe.id === daily.data?.id);
   const selected = matches.find(s => s.recipe.id === pick) ?? related ?? today ?? matches[0];
   const featured = selected?.recipe;
-  const review = selected && (selected.rare_required_count || selected.ignored_required_count ||
-    selected.missing_ingredients.some(i => i.has_substitute));
+  const review = selected && selected.availability !== 'ready';
   const reason = !selected ? '' : selected.truly_missing_count ? selected.truly_missing_count + ' short'
     : review ? 'Review ingredients' : featured.is_favorite ? 'A favorite · Ready'
     : selected.shared_flavors.length ? selected.shared_flavors[0] + ' like your favorites · Ready'

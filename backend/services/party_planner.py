@@ -51,8 +51,11 @@ async def preview(session: AsyncSession, plan: PartyPlan):
     manual = defaultdict(float)
     for line in lines:
         iid = line.ingredient_id
-        name = line.ingredient.name
+        if iid in index.staples:
+            continue
         pour = pours.get(line.id)
+        source = pour.swap if pour and pour.swap else line.ingredient
+        iid, name = source.id, source.name
         if pour and pour.required_ml is not None:
             item = measured.setdefault(iid, {"id": iid, "name": name, "need": 0, "short": 0})
             item["need"] += pour.required_ml

@@ -10,7 +10,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from backend.config import settings
 from backend.database import get_session
 from backend.models import Bottle, Recipe
-from backend.services import party_service, suggestion_engine
+from backend.services import inventory_service, party_service, suggestion_engine
 
 router = APIRouter()
 
@@ -47,6 +47,7 @@ async def get_status(session: AsyncSession = Depends(get_session)) -> dict:
         select(func.count())
         .where(Bottle.is_active.is_(True))
         .where(Bottle.current_amount_pct <= Bottle.low_stock_threshold)
+        .where(Bottle.ingredient_id.not_in(await inventory_service.staple_ids(session)))
     )
     low_stock_count = low_stock_result.scalar() or 0
 
@@ -58,6 +59,7 @@ async def get_status(session: AsyncSession = Depends(get_session)) -> dict:
     cocktail_suggestion = None
     try:
         suggestions = await suggestion_engine.get_suggestions(session, max_missing=0)
+        suggestions = [s for s in suggestions if s.get("availability", "ready") == "ready"]
         makeable_count = len(suggestions)
         if suggestions:
             pick = random.choice(suggestions)["recipe"]

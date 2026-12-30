@@ -124,9 +124,14 @@ async def get_live_stats(session: AsyncSession = Depends(get_session)) -> dict:
 @router.get("/options")
 async def menu_options(session: AsyncSession = Depends(get_session)) -> dict:
     """Show the full catalogue for planning and mark single-serving options."""
-    ready = await suggestion_engine.get_makeable_recipe_ids(session, strict=True)
+    suggestions = await suggestion_engine.get_suggestions(session, max_missing=None)
+    checks = {s["recipe"]["id"]: (s["availability"], s["reasons"]) for s in suggestions}
     rows = await session.execute(select(Recipe.id, Recipe.name, Recipe.category).order_by(Recipe.name))
-    return {"recipes": [dict(row._mapping, ready=row.id in ready) for row in rows]}
+    recipes = []
+    for row in rows:
+        kind, reasons = checks.get(row.id, ("review", ["No required ingredients listed"]))
+        recipes.append(dict(row._mapping, ready=kind == "ready", availability=kind, reasons=reasons))
+    return {"recipes": recipes}
 
 
 @router.get("/guest-menu")
