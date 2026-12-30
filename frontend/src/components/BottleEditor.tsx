@@ -15,6 +15,9 @@ interface Props {
 
 export default function BottleEditor({ choices, bottle, refill, initialFilter, onClose, onSaved }: Props) {
   const dialog = useRef<HTMLDialogElement>(null);
+  const keep = useRef<HTMLButtonElement>(null);
+  const remove = useRef<HTMLButtonElement>(null);
+  const previousScroll = useRef<number | null>(null);
   const [query, setQuery] = useState(initialFilter);
   const [ingredient, setIngredient] = useState(bottle?.ingredient_id);
   const [name, setName] = useState(bottle?.name ?? '');
@@ -24,7 +27,8 @@ export default function BottleEditor({ choices, bottle, refill, initialFilter, o
   const [archive, setArchive] = useState(false);
   const [choosing, setChoosing] = useState(!bottle);
   const selected = choices.find(c => c.id === ingredient);
-  const filtered = choices.filter(c => c.path.toLowerCase().includes(query.trim().toLowerCase()));
+  const term = query.trim().toLowerCase();
+  const filtered = choosing ? choices.filter(c => c.path.toLowerCase().includes(term)) : [];
   const roots = Array.from(new Set(filtered.map(c => c.root)));
 
   useEffect(() => {
@@ -33,9 +37,25 @@ export default function BottleEditor({ choices, bottle, refill, initialFilter, o
     return () => node.close();
   }, []);
 
+  useEffect(() => {
+    if (archive) {
+      keep.current?.focus();
+    } else if (previousScroll.current !== null) {
+      dialog.current!.scrollTop = previousScroll.current;
+      previousScroll.current = null;
+      remove.current?.focus({ preventScroll: true });
+    }
+  }, [archive]);
+
+  function confirmMode(active: boolean) {
+    if (active) previousScroll.current = dialog.current!.scrollTop;
+    setError('');
+    setArchive(active);
+  }
+
   async function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    if (busy || !ingredient) return;
+    if (busy || (!archive && !ingredient)) return;
     const fields = new FormData(e.currentTarget);
     const path = '/api/bottles/' + (bottle?.id ?? '');
     setBusy(true);
@@ -68,11 +88,26 @@ export default function BottleEditor({ choices, bottle, refill, initialFilter, o
 
   return (
     <dialog ref={dialog} className="bottle-dialog" aria-labelledby="editor-title"
-      onCancel={e => { e.preventDefault(); if (!busy) onClose(); }}>
+      onCancel={e => {
+        e.preventDefault();
+        if (busy) return;
+        if (archive) confirmMode(false);
+        else onClose();
+      }}>
       <header>
-        <h2 id="editor-title">{choosing ? 'Choose an ingredient' : refill ? 'Restock' : bottle ? 'Edit item' : 'Add item'}</h2>
-        <button type="button" className="bar-link" disabled={busy} onClick={onClose}>Close</button>
+        <h2 id="editor-title">{archive ? 'Remove from My Bar?' : choosing ? 'Choose an ingredient' : refill ? 'Restock' : bottle ? 'Edit item' : 'Add item'}</h2>
+        {!archive && <>
+          {bottle && !choosing && <button ref={remove} className="editor-remove" type="button" disabled={busy}
+            aria-label="Remove from My Bar" onClick={() => confirmMode(true)}>Remove</button>}
+          <button type="button" autoFocus className="bar-link" disabled={busy} onClick={onClose}>Close</button>
+        </>}
       </header>
+      {archive && bottle && <form onSubmit={submit}>
+        <p>Remove <strong>{bottle.name}</strong> from active stock? Recipes will stay in your collection.</p>
+        {error && <p role="alert">{error}</p>}
+        <button ref={keep} type="button" className="bar-btn primary" disabled={busy} onClick={() => confirmMode(false)}>Keep item</button>
+        <button className="bar-btn editor-remove" type="submit" disabled={busy}>{busy ? 'Removing…' : 'Confirm removal'}</button>
+      </form>}
       {choosing && <div>
         <label className="bar-search">
           <input type="search" placeholder="Find an ingredient" aria-label="Find an ingredient"
@@ -93,9 +128,9 @@ export default function BottleEditor({ choices, bottle, refill, initialFilter, o
             </button>)}
         </details>)}
       </div>}
-      <form onSubmit={submit} hidden={choosing}>
+      <form onSubmit={submit} hidden={choosing || archive}>
         <fieldset disabled={busy}>
-          <button className="ingredient-choice" type="button" onClick={() => setChoosing(true)}>
+          <button className="ingredient-choice" type="button" onClick={() => { setChoosing(true); dialog.current?.scrollTo(0, 0); }}>
             <strong>{selected?.path ?? bottle?.ingredient_name}</strong><small>Change ingredient ›</small>
           </button>
           <label>Item name<input required value={name} onChange={e => setName(e.target.value)} /></label>
@@ -114,14 +149,7 @@ export default function BottleEditor({ choices, bottle, refill, initialFilter, o
           </div>
           <label>Notes<textarea name="notes" rows={2} defaultValue={bottle?.notes ?? ''} placeholder="Tasting notes or date opened" /></label>
           {error && <p role="alert">{error}</p>}
-          {archive ? <>
-            <p>Remove {bottle?.name} from active stock? Recipes will stay in your collection.</p>
-            <button className="bar-btn primary" type="submit">Confirm removal</button>
-            <button type="button" className="bar-link" onClick={() => setArchive(false)}>Keep item</button>
-          </> : <>
-            <button className="bar-btn primary" type="submit">{busy ? 'Saving…' : bottle ? 'Save changes' : 'Add to My Bar'}</button>
-            {bottle && <button className="bar-link" type="button" onClick={() => setArchive(true)}>Remove from My Bar</button>}
-          </>}
+          <button className="bar-btn primary" type="submit">{busy ? 'Saving…' : bottle ? 'Save changes' : 'Add to My Bar'}</button>
         </fieldset>
       </form>
     </dialog>

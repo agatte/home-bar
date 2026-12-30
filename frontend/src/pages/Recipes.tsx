@@ -57,7 +57,7 @@ export default function Recipes() {
   useEffect(() => {
     let current = true;
     const path = `/api/recipes/?${key}&limit=${PAGE_SIZE}&offset=${offset}`;
-    api.get<{ recipes: Recipe[]; total: number }>(path).then(data => {
+    const load = () => api.get<{ recipes: Recipe[]; total: number }>(path).then(data => {
       if (!current) return;
       setResult(prev => ({
         key, offset, total: data.total, error: '',
@@ -69,8 +69,11 @@ export default function Recipes() {
         total: prev.key === key ? prev.total : 0,
       }));
     });
-    return () => { current = false; };
-  }, [key, offset, page]);
+    // Coalesce keystrokes without delaying the initial catalogue or pagination.
+    const timer = search && !offset ? window.setTimeout(load, 160) : undefined;
+    if (timer === undefined) void load();
+    return () => { current = false; window.clearTimeout(timer); };
+  }, [key, offset, page, search]);
 
   useListPosition('recipes', !loading, allRecipes.length, !error && allRecipes.length < total
     ? () => setPage({ key, offset: allRecipes.length }) : undefined);

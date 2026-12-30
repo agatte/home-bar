@@ -1,9 +1,10 @@
+import { memo } from 'react';
 import Favorite from './Favorite';
 import { Link } from 'react-router-dom';
 import type { RecipeSuggestion } from '../types';
 import Glass from './Glass';
 
-export default function SuggestionCard({ suggestion: s, onSave }: { suggestion: RecipeSuggestion; onSave: () => void }) {
+function SuggestionCard({ suggestion: s, onSave }: { suggestion: RecipeSuggestion; onSave: () => void }) {
   const { recipe, truly_missing_count: missing } = s;
   const summary = s.missing_ingredients.map(i => i.has_substitute
     ? 'Use ' + i.substitute_name + ' for ' + i.ingredient_name : 'Missing ' + i.ingredient_name);
@@ -24,3 +25,5 @@ export default function SuggestionCard({ suggestion: s, onSave }: { suggestion: 
     </div>
   );
 }
+
+export default memo(SuggestionCard);

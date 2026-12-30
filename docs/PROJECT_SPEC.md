@@ -32,6 +32,8 @@ The standalone service runs on port 8001. HomeHub reads a summary and can reques
 - Percentage-based stock slider (0-100%)
 - Low-stock alerts with per-bottle threshold
 - My Bar lists every active item separately, including multiple bottles of the same ingredient. The editor uses a searchable ingredient tree, bottle IDs, brand, size, notes, percentage presets and low-stock alerts. Desktop has a refill panel and mobile has a shortcut to low stock.
+- In the item editor, Remove stays in the sticky header, separate from Save. The editor scrolls independently of the inventory page. A separate confirmation names the item and focuses Keep item. Keeping it or pressing Escape returns to the draft without saving or removing anything.
+- On phones, leave space below the last action for the fixed navigation and device safe area. Selecting the current tab returns to the top without resetting filters. Returning from a drink to Discover or Recipes restores the list position.
 - Fresh and Garnishes are subsets of pantry stock. Fresh uses category and name cues to help the host check supplies manually. It does not track expiry dates.
 - Startup adds a nullable `bottles.remaining_ml` column to existing databases. Existing levels remain percentage estimates until the first measured pour. Changing the percentage or size manually resets the measured balance. Editing notes leaves it intact.
 - Soft delete (preserves recipe linkage)
