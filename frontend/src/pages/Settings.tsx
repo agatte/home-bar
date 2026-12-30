@@ -5,12 +5,13 @@ import { Link, useOutletContext } from 'react-router-dom';
 import type { usePartyMode } from '../hooks/usePartyMode';
 import { useApi } from '../hooks/useApi';
 import api from '../lib/api';
+import { nextField } from '../lib/nextField';
 import { hostingUrl } from '../lib/hosting';
 
 export default function Settings() {
   const party = useOutletContext<ReturnType<typeof usePartyMode>>();
   const { data: recipesData, error: menuError, refetch: refreshMenu } =
-    useApi<{ recipes: Pick<Recipe, 'id' | 'name' | 'category'>[] }>('/api/party/options');
+    useApi<{ recipes: (Pick<Recipe, 'id' | 'name' | 'category'> & { ready: boolean })[] }>('/api/party/options');
   const { data: health } = useApi<{ local_ip: string; home_hub_available: boolean; controls_configured: boolean }>('/health');
   const allRecipes = recipesData?.recipes || [];
 
@@ -20,7 +21,9 @@ export default function Settings() {
 
   // Party controls
   const [partyName, setPartyName] = useState('');
-  const [selectedRecipeIds, setSelectedRecipeIds] = useState<Set<number>>(new Set());
+  const [custom, setCustom] = useState<Set<number> | null>(null);
+  const ready = allRecipes.filter(r => r.ready);
+  const selectedRecipeIds = custom ?? new Set(ready.map(r => r.id));
   const [editedUsername, setVenmoUsername] = useState<string | null>(null);
   const venmoUsername = editedUsername ?? party.venmo_username ?? '';
   const [actionError, setActionError] = useState('');
@@ -48,6 +51,12 @@ export default function Settings() {
     setActionError('');
     try {
       await api.post(`/api/party/${action}`, body);
+      if (action.startsWith('deactivate')) {
+        setCustom(null);
+        setRecipeFilter('');
+        setPartyName('');
+        refreshMenu();
+      }
     } catch (err) {
       setActionError(err instanceof Error ? err.message : 'Could not update party');
     } finally {
@@ -58,7 +67,7 @@ export default function Settings() {
 
   const handleActivate = () => partyAction('activate', {
     name: partyName.trim() || null,
-    menu_recipe_ids: selectedRecipeIds.size ? [...selectedRecipeIds] : null,
+    menu_recipe_ids: custom ? [...custom] : null,
   });
 
   const handleVenmoSave = async () => {
@@ -76,16 +85,11 @@ export default function Settings() {
   const toggleRecipe = (id: number) => {
     const next = new Set(selectedRecipeIds);
     if (next.has(id)) next.delete(id); else next.add(id);
-    setSelectedRecipeIds(next);
+    setCustom(next);
   };
 
-  const selectAll = () => setSelectedRecipeIds(new Set(allRecipes.map(r => r.id)));
-  const selectNone = () => setSelectedRecipeIds(new Set());
-
-  const filteredRecipes = recipeFilter
-    ? allRecipes.filter(r => r.name.toLowerCase().includes(recipeFilter.toLowerCase()))
-    : allRecipes;
-
+  const visibleRecipes = (custom ? allRecipes : ready).filter(r =>
+    r.name.toLowerCase().includes(recipeFilter.trim().toLowerCase()));
   const url = new URL('/menu', window.location.origin);
   if (['localhost', '127.0.0.1', '[::1]'].includes(url.hostname) && health?.local_ip) {
     url.hostname = health.local_ip;
@@ -115,12 +119,11 @@ export default function Settings() {
         {health?.home_hub_available ? (
           <div className="mb-5 text-sm text-[var(--text-muted)]">
             <p className="mb-2">{party.active
-              ? 'Use HomeHub’s two codes to invite guests. End Party stops orders. Manage Social and music in HomeHub.'
-              : 'Start your menu here before selecting Social in HomeHub.'}</p>
-            <a className="inline-block py-2 underline text-[var(--gold)]" href={hosting.href} target="_blank" rel="noopener noreferrer">
-              Open HomeHub for Social, music &amp; guest Wi-Fi ↗
+              ? 'Your menu is open. In HomeHub, choose Social for lights and music, then use Guest Access to invite guests.'
+              : 'Start Party opens drink orders. HomeHub is optional for lights, music and guest Wi-Fi.'}</p>
+            <a className="bar-link underline" href={hosting.href} target="_blank" rel="noopener noreferrer">
+              Open HomeHub → Household ↗
             </a>
-            <p>Using a different HomeHub address? Open Household in your signed-in dashboard.</p>
           </div>
         ) : health && <p className="mb-5 text-sm text-[var(--text-muted)]">
           Orders and timers work independently of HomeHub.
@@ -136,6 +139,9 @@ export default function Settings() {
               <span className="text-[var(--text-muted)] text-sm ml-2">{party.session?.name}</span>
             </div>
 
+            <Link className="bar-link mb-3" to="/menu" target="_blank" rel="noreferrer">
+              Preview guest menu{party.session?.menu_recipe_ids ? ' · ' + party.session.menu_recipe_ids.length + ' drinks' : ''} ↗
+            </Link>
             {/* Live stats */}
             {party.session?.order_counts && (
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-6">
@@ -206,61 +212,53 @@ export default function Settings() {
             </div>
           </div>
         ) : (
-          <div>
-            <p className="text-sm text-[var(--text-muted)] mb-5">
-              Quick start opens all recipes unless you select a shorter menu.
-            </p>
+          <div onKeyDown={nextField}>
 
             {/* Session name */}
             <div className="mb-4">
               <label className="block text-xs text-[var(--text-muted)] mb-1.5">Party name (optional)</label>
               <input
                 type="text"
-                value={partyName}
+                enterKeyHint="next" value={partyName}
                 onChange={(e) => setPartyName(e.target.value)}
                 aria-label="Party name" placeholder="Friday Night Cocktails"
                 className="w-full bg-[var(--bg-base)] border border-[var(--border)] rounded-xl px-4 py-2.5 text-sm text-[var(--text-primary)] placeholder-[var(--text-muted)] focus:border-[var(--gold-border)] focus:outline-none"
               />
             </div>
 
-            {/* Menu curation */}
-            <div className="mb-5">
-              <div className="flex items-center justify-between mb-2">
-                <label className="text-xs text-[var(--text-muted)]">
-                  Select menu ({selectedRecipeIds.size > 0 ? `${selectedRecipeIds.size} selected` : 'all recipes'})
-                </label>
-                <div className="flex gap-2">
-                  <button onClick={selectAll} className="min-h-11 min-w-11 text-sm text-[var(--gold)] cursor-pointer">All</button>
-                  <button onClick={selectNone} className="min-h-11 min-w-11 text-sm text-[var(--text-muted)] cursor-pointer">Reset</button>
-                </div>
+            <section className="quick-menu">
+              <h3>{custom ? 'Custom menu' : 'Ready to make'} · {selectedRecipeIds.size}</h3>
+              <p>{custom ? 'Choose from all recipes. Check stock for drinks marked “Needs review”.'
+                : 'Cocktails and mocktails with ingredients for one serving each. We check stock again when you start.'}</p>
+              <div className="flex items-center justify-between gap-3 flex-wrap">
+                <button className="bar-link" onClick={() => {
+                  setCustom(custom ? null : new Set(selectedRecipeIds));
+                  setRecipeFilter('');
+                }}>{custom ? 'Use ready drinks' : 'Customize menu'}</button>
+                {custom ? <button className="bar-link" onClick={() => setCustom(new Set())}>Clear selection</button>
+                  : <button className="bar-link" onClick={refreshMenu}>Refresh stock</button>}
               </div>
-              <input
-                type="text"
-                value={recipeFilter}
-                onChange={(e) => setRecipeFilter(e.target.value)}
-                aria-label="Filter recipes" placeholder="Filter recipes..."
-                className="w-full bg-[var(--bg-base)] border border-[var(--border)] rounded-xl px-4 py-2 text-sm text-[var(--text-primary)] placeholder-[var(--text-muted)] focus:border-[var(--gold-border)] focus:outline-none mb-2"
-              />
-              {menuError && <button onClick={refreshMenu}>Menu unavailable. Retry</button>}
-              <div className="max-h-48 overflow-y-auto rounded-xl border border-[var(--border)]" style={{ background: 'var(--bg-base)' }}>
-                {filteredRecipes.map((r) => (
-                  <label key={r.id} className="flex min-h-11 items-center gap-3 px-3 py-2 hover:bg-[var(--bg-elevated)] cursor-pointer text-sm">
-                    <input
-                      type="checkbox"
-                      checked={selectedRecipeIds.has(r.id)}
-                      onChange={() => toggleRecipe(r.id)}
-                      className="rounded accent-[var(--gold)]"
-                    />
-                    <span className="text-[var(--text-primary)] truncate">{r.name}</span>
-                    <span className="text-xs text-[var(--text-muted)] ml-auto capitalize">{r.category}</span>
+              {menuError ? <button role="alert" onClick={refreshMenu}>Menu unavailable. Retry</button>
+                : !recipesData ? <p>Checking stock…</p>
+                : !custom && !ready.length ? <p>No drinks ready. <Link className="bar-link" to="/inventory">Check My Bar →</Link></p>
+                : <>
+                  <label className="bar-search">
+                    <input type="search" aria-label="Filter recipes" placeholder="Find a drink" value={recipeFilter}
+                      onChange={e => setRecipeFilter(e.target.value)} />
                   </label>
-                ))}
-              </div>
-            </div>
-
+                  <div className="menu-options">
+                    {!visibleRecipes.length && <p>No matching drinks.</p>}
+                    {visibleRecipes.map(r => <label key={r.id}>
+                      {custom && <input type="checkbox" checked={selectedRecipeIds.has(r.id)} onChange={() => toggleRecipe(r.id)} />}
+                      <span>{r.name}<small>{r.category === 'mocktail' ? 'Mocktail' : 'Cocktail'}{!r.ready && ' · Needs review'}</small></span>
+                    </label>)}
+                  </div>
+                </>}
+              <p className="mt-3">The menu stays fixed during the party. Use the planner to check quantities for a group.</p>
+            </section>
             <button
               onClick={handleActivate}
-              disabled={activating || party.refreshing || !allRecipes.length}
+              disabled={activating || party.refreshing || !!menuError || !selectedRecipeIds.size}
               className="w-full py-3.5 rounded-xl font-medium cursor-pointer transition-all disabled:opacity-50"
               style={{ background: 'var(--gold)', color: '#000' }}
             >
@@ -279,9 +277,12 @@ export default function Settings() {
         <p className="text-sm text-[var(--text-muted)] mb-4">
           Show a Venmo tip button on the trusted-device menu only.
         </p>
-        <div className="flex gap-2">
+        <form className="flex gap-3" onSubmit={e => {
+          e.preventDefault();
+          if (!savingTip && !party.loading && !party.error) void handleVenmoSave();
+        }}>
           <input
-            type="text"
+            type="text" enterKeyHint="done"
             value={venmoUsername}
             disabled={party.loading || !!party.error || savingTip}
             onChange={(e) => { setVenmoUsername(e.target.value); setTipMessage(''); }}
@@ -289,16 +290,15 @@ export default function Settings() {
             className="min-w-0 flex-1 bg-[var(--bg-base)] border border-[var(--border)] rounded-xl px-4 py-2.5 text-sm text-[var(--text-primary)] placeholder-[var(--text-muted)] focus:border-[var(--gold-border)] focus:outline-none"
           />
           <button
-            disabled={party.loading || !!party.error || savingTip} onClick={handleVenmoSave}
+            disabled={party.loading || !!party.error || savingTip} type="submit"
             className="px-4 py-2.5 rounded-xl text-sm font-medium cursor-pointer transition-all"
             style={{ background: 'var(--gold-dim)', color: 'var(--gold)', border: '1px solid var(--gold-border)' }}
           >
             {savingTip ? 'Saving…' : 'Save'}
           </button>
-        </div>
+        </form>
+        <p className="tip-feedback" role="status">{tipMessage}</p>
       </div>
-
-      <p role="status">{tipMessage}</p>
 
       {/* DATA */}
       <div className="glass-card p-4 sm:p-8 mb-6">

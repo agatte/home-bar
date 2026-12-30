@@ -1,5 +1,12 @@
 # Development journal
 
+## 2026-12-30 · Phone feedback and inventory menus
+
+- The recipe page collapsed its stock summary between requests. Keep space for the summary and retain the ingredient layout during checks. Planning keeps the previous preview dimmed and inactive while recalculating.
+- The editor now scrolls only its fields and leaves the title and actions visible. Apple documents [edge bounce](https://developer.apple.com/documentation/uikit/uiscrollview/bounces). The editor follows the [Fluent dialog layout](https://fluent2.microsoft.design/components/web/react/core/dialog/usage) and requests no boundary bounce. Check actual touch behavior on the owner's phone.
+- Search focus encloses the icon and input. Enter advances grouped fields, preserves multiline notes and saves the Tip Jar with feedback inside the card.
+- Quick Start previously treated no selections as the full catalogue. It now previews one-serving matches. A simulated HomeHub guest flow preserved a custom menu through Social, checked private tickets and delivery, then reopened with just the stocked recipe. No live devices used.
+
 ## 2026-12-30 · Release verification and phone feedback
 
 - Home Bar #2 and HomeHub #863 passed owner-run postflight. Initial hands-on review covered design and navigation, My Bar, Recipes and Discover. Hosting and planning remain untested by the owner.

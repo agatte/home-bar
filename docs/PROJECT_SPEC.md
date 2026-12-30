@@ -32,7 +32,8 @@ The standalone service runs on port 8001. HomeHub reads a summary and can reques
 - Percentage-based stock slider (0-100%)
 - Low-stock alerts with per-bottle threshold
 - My Bar lists every active item separately, including multiple bottles of the same ingredient. The editor uses a searchable ingredient tree, bottle IDs, brand, size, notes, percentage presets and low-stock alerts. Desktop has a refill panel and mobile has a shortcut to low stock.
-- In the item editor, Remove stays in the sticky header, separate from Save. The editor scrolls independently of the inventory page. A separate confirmation names the item and focuses Keep item. Keeping it or pressing Escape returns to the draft without saving or removing anything.
+- In the item editor, the header and Save stay visible and only the fields scroll. A separate removal confirmation names the item and focuses Keep item. Keeping it or pressing Escape returns to the draft without saving or removing anything.
+- Focus rings enclose the complete search field. Enter advances within grouped fields, saves the Tip Jar, and inserts a line break in notes. Starting a party or placing an order takes an explicit action.
 - On phones, leave space below the last action for the fixed navigation and device safe area. Selecting the current tab returns to the top without resetting filters. Returning from a drink to Discover or Recipes restores the list position.
 - Fresh and Garnishes are subsets of pantry stock. Fresh uses category and name cues to help the host check supplies manually. It does not track expiry dates.
 - Startup adds a nullable `bottles.remaining_ml` column to existing databases. Existing levels remain percentage estimates until the first measured pour. Changing the percentage or size manually resets the measured balance. Editing notes leaves it intact.
@@ -74,7 +75,8 @@ The standalone service runs on port 8001. HomeHub reads a summary and can reques
 - Host routes are `GET` and `PUT /api/party/plan`, `POST /api/party/plan/preview` and `POST /api/party/plan/start?version=…`. A stale version cannot save or start. Starting requires a saved menu and a closed bar. Start the menu before selecting Social to keep it curated. Editing the draft leaves a live menu intact. Settings retains the quick start flow.
 
 ### Guest Ordering (Party Mode)
-- Party mode activation with session naming and menu curation
+- Settings and HomeHub Social default to a snapshot of drinks that pass the strict Can Make test at activation. This includes mocktails and requires enough stock for one serving of each drink considered independently. Optional ingredients and garnishes are excluded. Manual quantities still require a host check. Stock is neither reserved nor continuously rechecked.
+- The host options endpoint marks ready recipes. Custom selection and saved plans can include other drinks. An empty selection, no eligible drinks on automatic start, or missing custom IDs leaves the bar closed. Both guest views and order creation honor the same selection. Existing sessions keep their original menu, including legacy unrestricted sessions.
 - End Party shows a confirmation with the latest open ticket count. Confirmation closes all unfinished tickets. The host screen passes the displayed session ID for End Party and Last Call. The server rejects a different session under the lifecycle lock. Older callers without an ID retain their previous behavior.
 - Settings shows the saved tip handle even while closed. Closed menus and the HomeHub invitation projection omit its value.
 - Use HomeHub’s invitation and `/guest/bar` on isolated Wi-Fi. Music & lights stays in HomeHub. Returning to Bar restores the tab’s ticket through the gateway. The light menu uses local icons without fetching host photos.
@@ -99,7 +101,7 @@ The standalone service runs on port 8001. HomeHub reads a summary and can reques
 ### HomeHub integration
 
 - HomeHub reads `GET /api/status` and caches the summary for ten minutes. The host widget and guest page use `cocktail_suggestion` and `suggested` respectively. Both fields refer to the same pick. A failed calculation reports an unknown count.
-- A bodyless `POST /api/party/activate` starts a party without echoing Social mode or replacing the music. Starting a custom menu also leaves the room and playback alone. Starting twice reuses the same session. The host ends the party.
+- A bodyless `POST /api/party/activate` uses the stock-based menu without echoing Social mode or replacing the music. Starting a custom menu also leaves the room and playback alone. Starting twice reuses the same session. The host ends the party.
 - Home Bar uses optional server-only settings `HOME_HUB_URL` and `HOME_HUB_API_KEY` for protected controls. Keep these controls off unless the connection is approved. A configured connection does not guarantee device availability. No owner key belongs in the browser.
 - Drink preparation can request Hue color. Last Call waits 15 minutes with or without device controls. Manual end cancels the timer. Restarting the service during a fade leaves the party open and clears the banner.
 - HomeHub opens ordering only for an accepted host Social request. Its guest gateway reads the uncached GET /api/party/guest-menu, submits a session-bound POST /api/orders and looks up GET /api/orders/{id}/progress only for tickets from that invitation. The ticket projection excludes guest names and notes. These LAN endpoints must stay behind the gateway for isolated guests.

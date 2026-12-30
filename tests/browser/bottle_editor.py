@@ -50,9 +50,18 @@ def exercise(browser, width, height):
     remove = dialog.get_by_role("button", name="Remove from My Bar")
     name = dialog.get_by_label("Item name")
     name.fill("Draft edit")
-    dialog.evaluate("d => d.scrollTop = d.scrollHeight")
+    name.press("Enter")
+    expect(dialog.get_by_label("Brand")).to_be_focused()
+    fields = dialog.locator("#bottle-fields")
+    assert fields.evaluate("d => getComputedStyle(d).overscrollBehaviorY") == "none"
     page.set_viewport_size({"width": width, "height": height - 110})
-    dialog.evaluate("d => d.scrollTop = d.scrollHeight")
+    fields.evaluate("d => d.scrollTop = 0")
+    top = remove.bounding_box()["y"]
+    save = dialog.get_by_text("Save changes")
+    bottom = save.bounding_box()["y"]
+    assert top - dialog.bounding_box()["y"] >= 15
+    fields.evaluate("d => d.scrollTop = d.scrollHeight")
+    assert (remove.bounding_box()["y"], save.bounding_box()["y"]) == (top, bottom)
     expect(remove).to_be_in_viewport(ratio=1)
     expect(dialog.get_by_text("Save changes")).to_be_in_viewport(ratio=1)
     assert dialog.evaluate("d => d.scrollWidth <= d.clientWidth")

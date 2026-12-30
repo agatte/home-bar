@@ -18,3 +18,12 @@ async def client(db_session):
     async with AsyncClient(transport=transport, base_url="http://test") as ac:
         yield ac
     app.dependency_overrides.clear()
+
+
+@pytest.fixture
+async def stocked_drink(client, sample_bottles, ingredient_tree):
+    response = await client.post("/api/recipes/", json={
+        "name": "Test pour", "instructions": "Pour.",
+        "ingredients": [{"ingredient_id": ingredient_tree["bourbon"].id, "amount": 30, "unit": "ml"}],
+    })
+    return response.json()["id"]

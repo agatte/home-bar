@@ -8,7 +8,12 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from backend.api.schemas.party import PartyActivate, PartyPlan, VenmoUpdate
 from backend.database import get_session
 from backend.models import AppSetting, Recipe
-from backend.services import home_hub_service, party_planner, party_service
+from backend.services import (
+    home_hub_service,
+    party_planner,
+    party_service,
+    suggestion_engine,
+)
 
 router = APIRouter(prefix="/api/party", tags=["party"])
 
@@ -30,10 +35,23 @@ async def activate_party(
 ) -> dict:
     """Enter party mode and create a new session."""
     async with party_service.lifecycle_lock:
+        current = await party_service.get_current(session)
+        if current["active"]:
+            return current
+        ids = body.menu_recipe_ids if body else None
+        if ids is None:
+            # HomeHub Social and Quick Start share the same inventory snapshot.
+            ids = sorted(await suggestion_engine.get_makeable_recipe_ids(session, strict=True))
+        elif ids:
+            found = await session.scalars(select(Recipe.id).where(Recipe.id.in_(ids)))
+            if set(found) != set(ids):
+                raise HTTPException(409, "A drink is no longer available. Refresh your menu.")
+        if not ids:
+            raise HTTPException(409, "No drinks selected. Check My Bar or choose a custom menu.")
         return await party_service.activate(
             session,
             name=body.name if body else None,
-            menu_recipe_ids=body.menu_recipe_ids if body else None,
+            menu_recipe_ids=ids,
         )
 
 
@@ -105,9 +123,10 @@ async def get_live_stats(session: AsyncSession = Depends(get_session)) -> dict:
 
 @router.get("/options")
 async def menu_options(session: AsyncSession = Depends(get_session)) -> dict:
-    """Lightweight full catalogue for the host's menu picker."""
+    """Show the full catalogue for planning and mark single-serving options."""
+    ready = await suggestion_engine.get_makeable_recipe_ids(session, strict=True)
     rows = await session.execute(select(Recipe.id, Recipe.name, Recipe.category).order_by(Recipe.name))
-    return {"recipes": [dict(row._mapping) for row in rows]}
+    return {"recipes": [dict(row._mapping, ready=row.id in ready) for row in rows]}
 
 
 @router.get("/guest-menu")

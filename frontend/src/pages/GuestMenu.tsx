@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { PartyMenuRecipe, Order } from '../types';
 import Glass from '../components/Glass';
+import { nextField } from '../lib/nextField';
 import Icon from '../components/Icon';
 import api from '../lib/api';
 import { usePolling } from '../hooks/usePolling';
@@ -105,11 +106,11 @@ function Menu({ party, offline, refresh }: { party: Party; offline: boolean; ref
         {!finished && <p>{ticket.status === 'ready' ? 'Come pick it up at the bar.' : 'We’ll update this page when your drink is ready.'}</p>}
         {finished && <button className="guest-cta" onClick={() => remember(0)}>Back to menu →</button>}
       </>}
-    </section> : selected ? <form onSubmit={event => { event.preventDefault(); void send(); }}>
+    </section> : selected ? <form onKeyDown={nextField} onSubmit={event => { event.preventDefault(); void send(); }}>
       <button type="button" disabled={sending} onClick={() => { select(0); setIssue(''); }}>← All drinks</button>
       {drink ? <>
         <div className="guest-selection"><Glass drink={drink} className="guest-photo" featured /><h2>{drink.name}</h2></div>
-        <label>Your name<input required disabled={sending} autoComplete="given-name" maxLength={80}
+        <label>Your name<input enterKeyHint="next" required disabled={sending} autoComplete="given-name" maxLength={80}
           value={name} onChange={e => setName(e.target.value)} /></label>
         <label>Requests (optional)<textarea rows={2} disabled={sending} placeholder="Less sweet, extra ice…"
           maxLength={300} value={notes} onChange={e => setNotes(e.target.value)} /></label>

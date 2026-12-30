@@ -10,7 +10,7 @@ from backend.services import home_hub_service as hub
 from backend.services import party_service, suggestion_engine
 
 
-async def test_home_hub_start_is_idempotent_without_echo(client, monkeypatch):
+async def test_home_hub_start_is_idempotent_without_echo(client, monkeypatch, stocked_drink):
     post = AsyncMock()
     monkeypatch.setattr(hub, "_post", post)
     first = (await client.post("/api/party/activate")).json()
@@ -38,7 +38,7 @@ async def test_guest_menu_and_ready_queue(client, sample_recipes):
     assert (await client.get("/api/orders/queue")).json()["count"] == 1
     end = await client.post("/api/party/deactivate")
     assert end.json()["stats"]["total_cancelled"] == 1
-    await client.post("/api/party/activate")
+    await client.post("/api/party/activate", json={"menu_recipe_ids": [recipe.id]})
     assert (await client.get("/api/orders/queue")).json()["count"] == 0
     assert (await client.get("/api/orders")).json()["orders"][0]["status"] == "cancelled"
 
@@ -63,7 +63,7 @@ async def test_local_menu_has_one_party_snapshot(client, sample_recipes):
     }
 
 
-async def test_stale_host_controls_cannot_close_a_new_party(client):
+async def test_stale_host_controls_cannot_close_a_new_party(client, stocked_drink):
     first = (await client.post("/api/party/activate")).json()["session"]["id"]
     assert (await client.post(f"/api/party/deactivate?session_id={first}")).is_success
     second = (await client.post("/api/party/activate")).json()["session"]["id"]
@@ -102,7 +102,7 @@ async def test_invited_menu_and_ticket_projection(client, sample_recipes):
     assert (await client.get(path)).json() == closed
 
 
-async def test_last_call_only_once_and_cancelled_on_end(client, monkeypatch):
+async def test_last_call_only_once_and_cancelled_on_end(client, monkeypatch, stocked_drink):
     waiting = asyncio.Event()
 
     async def fade(duration_minutes):
@@ -170,7 +170,7 @@ async def test_stocked_items_visible_without_recipe(client, sample_bottles):
 
 
 async def test_delivery_exactly_once(client, sample_recipes):
-    await client.post("/api/party/activate")
+    await client.post("/api/party/activate", json={"menu_recipe_ids": [sample_recipes["daiquiri"].id]})
     order = (await client.post("/api/orders", json={
         "recipe_id": sample_recipes["daiquiri"].id, "guest_name": "Lee"
     })).json()
