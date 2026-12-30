@@ -1,9 +1,7 @@
 """Tests for party service — session lifecycle, stats, history."""
 from unittest.mock import AsyncMock, patch
 
-import pytest
-
-from backend.models import AppSetting, Order, PartySession, Recipe
+from backend.models import AppSetting, Order, PartySession
 from backend.services import party_service
 
 

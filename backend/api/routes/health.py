@@ -1,4 +1,6 @@
 """Health check and status endpoints."""
+import logging
+import random
 from datetime import datetime, timezone
 
 from fastapi import APIRouter, Depends, Request
@@ -19,8 +21,11 @@ async def health_check(request: Request) -> dict:
     return {
         "status": "healthy",
         "service": "Home Bar",
+        "controls_configured": bool(settings.HOME_HUB_URL and settings.HOME_HUB_API_KEY),
         "timestamp": datetime.now(timezone.utc).isoformat(),
-        "local_ip": settings.LOCAL_IP,
+        "local_ip": request.url.hostname if request.url.hostname not in {
+            None, "localhost", "127.0.0.1", "::1", "0.0.0.0"
+        } else settings.LOCAL_IP,
     }
 
 
@@ -48,25 +53,17 @@ async def get_status(session: AsyncSession = Depends(get_session)) -> dict:
     total_recipes_result = await session.execute(select(func.count()).select_from(Recipe))
     total_recipes = total_recipes_result.scalar() or 0
 
-    # Makeable count (exact matches)
+    # Both HomeHub cards should reflect the same inventory calculation.
+    cocktail_suggestion = None
     try:
         suggestions = await suggestion_engine.get_suggestions(session, max_missing=0)
         makeable_count = len(suggestions)
+        if suggestions:
+            pick = random.choice(suggestions)["recipe"]
+            cocktail_suggestion = {key: pick.get(key) for key in ("name", "slug", "image_url")}
     except Exception:
-        makeable_count = 0
-
-    # Random suggestion
-    cocktail_suggestion = None
-    try:
-        random_pick = await suggestion_engine.get_random_makeable(session)
-        if random_pick:
-            cocktail_suggestion = {
-                "name": random_pick["recipe"]["name"],
-                "slug": random_pick["recipe"]["slug"],
-                "image_url": random_pick["recipe"].get("image_url"),
-            }
-    except Exception:
-        pass
+        logging.getLogger(__name__).exception("Bar recommendation unavailable")
+        makeable_count = None
 
     # Party state
     party = await party_service.get_current(session)
@@ -89,5 +86,6 @@ async def get_status(session: AsyncSession = Depends(get_session)) -> dict:
             "pending_orders": pending_orders,
             "session_name": session_name,
             "cocktail_suggestion": cocktail_suggestion,
+            "suggested": cocktail_suggestion,  # HomeHub guest card
         },
     }

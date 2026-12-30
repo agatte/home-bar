@@ -1,0 +1,43 @@
+# Home Bar
+
+Home Bar is a personal, local-network bar manager. Discover cocktails from your inventory, curate a phone menu, take orders and work through a queue with timed recipe steps. It runs as a standalone FastAPI service with a React frontend and a SQLite database. HomeHub can display a summary and start a party.
+
+## Start here
+
+| To find | Read |
+| --- | --- |
+| What works, data model and routes | [Project spec](docs/PROJECT_SPEC.md) |
+| Priorities and how to verify each item | [Execution map](docs/EXECUTION_MAP.md) |
+| Decisions and evidence | [Development journal](docs/DEVELOPMENT_JOURNAL.md) |
+| Product ideas awaiting a decision | [Future development](docs/FUTURE_DEVELOPMENT.md) |
+| How to work on this repository | [Contributor instructions](AGENTS.md) |
+
+This repository is **public**. The deployed app is for a trusted LAN. Keep real configuration, inventory, guest records, logs, screenshots and backups private. Do not expose the host app or its API to the internet or guest network.
+
+## Local development
+
+Use Python 3.12 or 3.13 and Node 24. From a fresh checkout create a virtual environment with `python -m venv .venv` and activate it. Use `.venv\Scripts\Activate.ps1` in PowerShell or `source .venv/bin/activate` on Linux.
+
+1. Install the backend with `python -m pip install -r requirements.txt`.
+2. In `frontend/`, use `npm ci` for a fresh dependency directory. Reuse working dependencies in an existing checkout.
+3. Leave HomeHub disconnected during development. Settings default to local operation. The optional `.env` uses the names in [.env.example](.env.example).
+4. Run `python -m uvicorn backend.main:app --host 127.0.0.1 --port 8001` from the root. It creates the database and seeds ingredients. Use the import in Settings for recipes on a new installation.
+5. In a second terminal run `npm run dev` from `frontend/` and open [the local app](http://localhost:5173). Vite forwards API and health calls to the backend.
+
+The database is `data/home_bar.db` inside each installation. A root-level database is unused. Never replace the deployed database with a workstation copy.
+
+## Check a change
+
+Run `python -m ruff check backend tests --select F,I` and `python -m pytest -p no:cacheprovider -q` from the root. In `frontend/` run `npm run lint -- --max-warnings 0` and `npm run build -- --emptyOutDir=false`. [GitHub checks](.github/workflows/check.yml) repeat these checks on a fresh runner. For UI work also exercise the affected screens at phone and desktop widths with isolated data.
+
+## Release to the existing Linux host
+
+1. Verify authorization, green checks, a clean server checkout and the intended `main` revision. Check `/api/status` and avoid interrupting a party. Record the old revision. Make and verify a private SQLite online backup outside the checkout.
+2. In the server checkout, fetch `origin main`, compare the tested revision to `origin/main` and fast-forward with `git merge --ff-only <tested-commit>`. Preserve the server's `.env` and data.
+3. Use `bash deploy/deploy.sh` to install dependencies, build the UI, restart only Home Bar and check health. If dependencies are already verified and unchanged, building in `frontend/` and restarting `home-bar` is sufficient. The backend caches the HTML at startup. The setup script is for first installation, not upgrades.
+4. Check service state, `/health`, `/api/status`, `/menu`, `/bartender`, and the new JS asset. Compare the active counts with HomeHub's `/api/bar/status`. Its cache lasts ten minutes and may serve older data on failure.
+5. If validation fails, retain the backup and use a reviewed corrective or revert commit. Verify database compatibility before serving an older version. Never restore over newer orders automatically.
+
+Use one application process. The party lock and Last Call timer live in that process. An interrupted fade leaves the party open for the host. The guest link uses the browser origin and falls back to the private `LOCAL_IP` setting on loopback. A separate isolated guest Wi-Fi network needs an approved guest gateway.
+
+The separate Railway site is a different application. This repository does not deploy to Railway.

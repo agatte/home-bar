@@ -1,7 +1,5 @@
 """Tests for inventory service — stock management."""
-import pytest
 
-from backend.models import Bottle
 from backend.services import inventory_service
 
 

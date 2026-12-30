@@ -2,13 +2,13 @@
 import pytest
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 
+from backend.config import settings
 from backend.database import Base
 from backend.models import (
     AppSetting,
     Bottle,
     Ingredient,
     IngredientSubstitution,
-    Order,
     PartySession,
     Recipe,
     RecipeIngredient,
@@ -286,3 +286,10 @@ async def active_party(db_session, sample_recipes):
     await db_session.commit()
 
     return party
+
+
+@pytest.fixture(autouse=True)
+def offline_home_hub(monkeypatch):
+    """Tests must never actuate devices, even with a production-like .env."""
+    monkeypatch.setattr(settings, "HOME_HUB_URL", None)
+    monkeypatch.setattr(settings, "HOME_HUB_API_KEY", None)

@@ -29,34 +29,29 @@ async def create_order(
     session: AsyncSession = Depends(get_session),
 ) -> dict:
     """Guest places an order."""
-    # Auto-link to active party session
-    current = await party_service.get_current(session)
-    session_id = None
-    if current and current.get("active"):
-        session_id = current["session"]["id"]
-
-    try:
-        order = await order_service.create_order(
-            session,
-            recipe_id=body.recipe_id,
-            guest_name=body.guest_name,
-            notes=body.notes,
-            session_id=session_id,
-        )
-        return order
-    except ValueError as e:
-        raise HTTPException(status_code=400, detail=str(e))
+    async with party_service.lifecycle_lock:
+        current = await party_service.get_current(session)
+        if not current["active"]:
+            raise HTTPException(409, "The bar is closed.")
+        party = current["session"]
+        if body.session_id is not None and body.session_id != party["id"]:
+            raise HTTPException(409, "The party has changed. Reload the menu.")
+        if party["menu_recipe_ids"] and body.recipe_id not in party["menu_recipe_ids"]:
+            raise HTTPException(409, "This drink is no longer on the menu.")
+        try:
+            return await order_service.create_order(
+                session, recipe_id=body.recipe_id, guest_name=body.guest_name,
+                notes=body.notes, session_id=party["id"],
+            )
+        except ValueError as e:
+            raise HTTPException(status_code=400, detail=str(e)) from e
 
 
 @router.get("/queue")
 async def get_queue(session: AsyncSession = Depends(get_session)) -> dict:
-    """Get active orders (pending + making) for current session."""
+    """Only this party's pending, making and ready drinks."""
     current = await party_service.get_current(session)
-    session_id = None
-    if current and current.get("active"):
-        session_id = current["session"]["id"]
-
-    orders = await order_service.get_queue(session, session_id)
+    orders = await order_service.get_queue(session, current["session"]["id"]) if current["active"] else []
     return {"orders": orders, "count": len(orders)}
 
 
@@ -68,7 +63,8 @@ async def update_status(
 ) -> dict:
     """Host updates order status."""
     try:
-        result = await order_service.update_status(session, order_id, body.status)
+        async with party_service.lifecycle_lock:
+            result = await order_service.update_status(session, order_id, body.status)
     except ValueError as e:
         raise HTTPException(status_code=400, detail=str(e))
 
@@ -85,7 +81,8 @@ async def complete_order(
 ) -> dict:
     """Mark order as delivered, optionally deduct inventory."""
     try:
-        result = await order_service.complete_order(session, order_id, deduct_stock)
+        async with party_service.lifecycle_lock:
+            result = await order_service.complete_order(session, order_id, deduct_stock)
     except ValueError as e:
         raise HTTPException(status_code=400, detail=str(e))
 
@@ -101,7 +98,8 @@ async def cancel_order(
 ) -> dict:
     """Cancel an order."""
     try:
-        result = await order_service.cancel_order(session, order_id)
+        async with party_service.lifecycle_lock:
+            result = await order_service.cancel_order(session, order_id)
     except ValueError as e:
         raise HTTPException(status_code=400, detail=str(e))
 

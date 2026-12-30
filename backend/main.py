@@ -4,11 +4,11 @@ from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from slowapi import _rate_limit_exceeded_handler
 from slowapi.errors import RateLimitExceeded
 
+import backend.models  # noqa: F401 — registers models with Base.metadata
 from backend.api.routes.bottles import router as bottles_router
 from backend.api.routes.health import router as health_router
 from backend.api.routes.ingredients import router as ingredients_router
@@ -20,8 +20,8 @@ from backend.api.routes.seed import router as seed_router
 from backend.api.routes.suggestions import router as suggestions_router
 from backend.config import FRONTEND_DIST, settings
 from backend.database import async_session, init_db
-import backend.models  # noqa: F401 — registers models with Base.metadata
 from backend.rate_limit import limiter
+from backend.services import party_service
 from backend.services.barcode_service import BarcodeService
 from backend.services.cocktaildb_service import CocktailDBService
 from backend.services.seed_data import seed_ingredients
@@ -40,6 +40,10 @@ async def lifespan(app: FastAPI):
     # Seed ingredient hierarchy
     async with async_session() as session:
         await seed_ingredients(session)
+        # A restart stops the in-process fade. Leave the party open for the host.
+        current = await party_service.get_current(session)
+        if current.get("last_call"):
+            await party_service.set_last_call(session, False)
 
     # Services
     app.state.cocktaildb_service = CocktailDBService(

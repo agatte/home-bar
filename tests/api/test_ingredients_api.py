@@ -1,5 +1,4 @@
 """API tests for ingredient endpoints."""
-import pytest
 
 
 class TestIngredientsCRUD:

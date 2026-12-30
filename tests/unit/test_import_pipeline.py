@@ -1,5 +1,4 @@
 """Tests for import pipeline — pure functions, no DB required."""
-import pytest
 
 from backend.services.import_pipeline import infer_cocktail_color, normalize_measurement
 

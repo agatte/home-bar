@@ -6,20 +6,16 @@
 
 Home Bar is a standalone web app that turns your home bar into an organized, guest-ready experience. Know exactly what bottles you have, what cocktails you can make right now, and let guests order drinks from their phones during a party. Built as a companion to Home Hub — when you're hosting, the bar app and smart home work together to set the mood with lighting, music, and scenes.
 
-## Current State
+## Current state
 
-**Phase 1 — Complete.** Inventory, recipes, ingredient hierarchy, CocktailDB import.
-**Phase 2 — Complete.** Suggestion engine, party mode, guest ordering, UI redesign.
-**Phase 3 — Complete.** Home Hub dashboard widget, cocktail lighting, music, social mode webhook, Last Call.
-
-The app is fully functional and running on the LAN at port 8001. Home Hub integration is live — the dashboard shows a bar widget, and party mode triggers smart home controls.
+The standalone service runs on port 8001. HomeHub reads a summary and can request a party. Device actions depend on separate authorization. See the [journal](DEVELOPMENT_JOURNAL.md) for tested behavior and the [execution map](EXECUTION_MAP.md) for planned work. Deployment and local development follow the [README](../README.md).
 
 ## Tech Stack
 
 | Layer | Technology |
 |-------|-----------|
-| Backend | Python 3.13, FastAPI, uvicorn |
-| Frontend | React 18, Vite, TypeScript |
+| Backend | Python 3.12–3.13, FastAPI, uvicorn |
+| Frontend | React 19, Vite, TypeScript |
 | Database | SQLite + aiosqlite + SQLAlchemy 2.0 ORM |
 | External APIs | TheCocktailDB, Open Food Facts (barcode scanning) |
 | Styling | Tailwind CSS |
@@ -32,31 +28,31 @@ The app is fully functional and running on the LAN at port 8001. Home Hub integr
 
 ### Inventory Management
 - Bottle tracking with name, brand, ingredient type, volume, cost
-- Barcode scanning via Open Food Facts API for quick entry
+- Barcode lookup available through the Open Food Facts API route
 - Percentage-based stock slider (0-100%)
 - Low-stock alerts with per-bottle threshold
-- Auto-matching ingredient type from bottle name
+- Inline ingredient tree with separate stocked and pantry counts
 - Per-bottle tasting notes (inline edit on bottle cards)
 - Soft delete (preserves recipe linkage)
 
 ### Cocktail Recipes
-- 426 recipes imported from TheCocktailDB with measurement normalization
-- Custom recipe creation with ingredients, instructions, glass type
+- Recipe imports from TheCocktailDB and the curated mocktail collection
+- Custom recipe creation through the API with ingredients, instructions, glass type
 - Search and filter by name, category, base spirit, availability, favorites
 - Large editorial cards with full-bleed images
 - Enriched detail page: flavor profiles, availability dots, numbered steps, similar cocktails, cocktail color tinting, batch scaling
 - `times_made` counter auto-increments when an order is delivered (powers sorting + future leaderboards)
 
 ### Ingredient System (Hierarchical)
-- 223 seeded ingredients in a tree hierarchy (Spirits > Whiskey > Bourbon > Maker's Mark)
+- Seeded ingredients in a tree hierarchy (Spirits > Whiskey > Bourbon > Maker's Mark)
 - Parent matching: recipe calls for "Bourbon", any child bottle matches
-- 22 substitution pairs: "No Campari? Try Aperol"
+- Substitution pairs such as Campari and Aperol
 - Name-variant matching: "Fresh Lemon Juice" ↔ "Lemon Juice"
-- Auto-seeded on bottle creation
+- Ingredient hierarchy seeded at startup
 
 ### Suggestion Engine ("What Can I Make?")
 - Hierarchy-aware inventory matching with ancestor traversal
-- Tolerance slider: exact match, missing 1, missing 2
+- Tolerance filters: exact match, missing 1, missing 2
 - Shopping maximizer: "Buy Dry Vermouth → unlock 12 recipes"
 - Random "Surprise Me" button
 - Batch scaling: +/- servings with scaled amounts
@@ -64,13 +60,13 @@ The app is fully functional and running on the LAN at port 8001. Home Hub integr
 
 ### Guest Ordering (Party Mode)
 - Party mode activation with session naming and menu curation
-- Guest menu at /menu — standalone mobile-first page, no auth required
+- Standalone mobile guest menu at /menu. Orders require an active session and a drink on its menu.
 - Order queue: Pending → Making → Ready → Delivered with state machine
 - Live polling (5s) for both guest status tracking and host kanban
 - Stock deduction (~3% per bottle) on order completion — matches bottles anywhere in the recipe ingredient's lineage (self, ancestors, descendants)
 - Party analytics: drinks served, unique guests, most popular, peak hour
 - Party history with past session stats
-- QR code for guest menu URL
+- QR code and copyable link based on the current origin. Guests need network access.
 - Venmo tip jar on guest menu
 
 ### Bartender Mode
@@ -85,20 +81,19 @@ The app is fully functional and running on the LAN at port 8001. Home Hub integr
 - "Up Next" strip on the right previews the next queued orders
 - Nav link appears next to Orders while party mode is active
 
-### Home Hub Integration
-- `/api/status` endpoint polled by Home Hub every 10 minutes
-- Dashboard widget showing bottle count, makeable cocktails, party status, cocktail suggestion
-- Iframe modal to open full bar app from Home Hub dashboard
-- **Cocktail color scenes**: Hue lights shift to match the drink's color when making starts
-- **Music mood matching**: Sonos plays "Cocktail Hour" playlist when party activates
-- **Social mode webhook**: Home Hub entering "social" mode auto-activates bar party mode
-- **Last Call automation**: 15-minute fade — lights gradually dim and warm, music volume decreases, guest menu shows "Last Call" banner, party auto-deactivates at end
+### HomeHub integration
+
+- HomeHub reads `GET /api/status` and caches the summary for ten minutes. The host widget and guest page use `cocktail_suggestion` and `suggested` respectively. Both fields refer to the same pick. A failed calculation reports an unknown count.
+- A bodyless `POST /api/party/activate` starts a party without echoing Social mode or replacing the music. A manual start with JSON can request Social mode and the Cocktail Hour playlist. Starting twice reuses the same session. The host ends the party.
+- Home Bar uses optional server-only settings `HOME_HUB_URL` and `HOME_HUB_API_KEY` for protected controls. Keep these controls off unless the connection is approved. A configured connection does not guarantee device availability. No owner key belongs in the browser.
+- Drink preparation can request Hue color. Last Call waits 15 minutes with or without device controls. Manual end cancels the timer. Restarting the service during a fade leaves the party open and clears the banner.
+- The dashboard may open the bar in a frame or another tab. A LAN menu link does not grant access through the separate HomeHub guest gateway.
 
 ## Database Schema (8 tables)
 
 | Table | Purpose |
 |-------|---------|
-| `ingredients` | Hierarchical tree (223 nodes, self-referential parent_id) |
+| `ingredients` | Hierarchical tree (self-referential parent_id) |
 | `bottles` | Physical inventory with stock percentage |
 | `recipes` | Cocktail recipes with color_hex for lighting |
 | `recipe_ingredients` | Join table with structured amount + unit |
@@ -107,7 +102,7 @@ The app is fully functional and running on the LAN at port 8001. Home Hub integr
 | `orders` | Guest order queue with status state machine |
 | `app_settings` | Key-value store (party_mode, venmo_username, last_call) |
 
-## API Endpoints (45+)
+## Main API endpoints
 
 ### Core
 - `GET /health` — Health check + local IP
@@ -122,7 +117,7 @@ The app is fully functional and running on the LAN at port 8001. Home Hub integr
 ### Ingredients
 - `GET /api/ingredients` — List/search
 - `GET /api/ingredients/tree` — Full hierarchy
-- `GET/POST/PUT /api/ingredients/{id}` — CRUD
+- `GET/PUT /api/ingredients/{id}` — CRUD
 
 ### Recipes
 - `GET/POST /api/recipes` — List/create
@@ -143,6 +138,7 @@ The app is fully functional and running on the LAN at port 8001. Home Hub integr
 - `POST /api/party/activate` — Start party
 - `POST /api/party/deactivate` — End party
 - `POST /api/party/last-call` — 15-minute wind-down
+- `GET /api/party/options` — All recipe names, IDs and categories for the host
 - `GET /api/party/menu` — Recipes on party menu
 - `GET /api/party/history` — Past sessions with stats
 - `GET /api/party/stats` — Live analytics
@@ -156,6 +152,7 @@ The app is fully functional and running on the LAN at port 8001. Home Hub integr
 - `DELETE /api/orders/{id}` — Cancel
 
 ### Data
+- `POST /api/seed/mocktails` — Import the curated collection
 - `POST /api/seed/cocktaildb` — Import from TheCocktailDB
 - `GET /api/seed/cocktaildb/search` — Preview search
 - `POST /api/seed/backfill-colors` — Backfill cocktail colors
@@ -176,7 +173,7 @@ The app is fully functional and running on the LAN at port 8001. Home Hub integr
 ## Architecture
 
 ```
-F:/home-bar/
+home-bar/
   run.py                           # Uvicorn launcher (port 8001)
   backend/
     main.py                        # FastAPI app, lifespan, CORS, SPA middleware
@@ -185,7 +182,7 @@ F:/home-bar/
     models.py                      # 8 ORM models
     rate_limit.py                  # slowapi
     api/
-      routes/                      # 7 route modules
+      routes/                      # HTTP routes
       schemas/                     # Pydantic request/response models
     services/
       suggestion_engine.py         # Inventory matching + shopping maximizer
@@ -196,55 +193,24 @@ F:/home-bar/
       order_service.py             # Order state machine + stock deduction
       party_service.py             # Party sessions + analytics
       home_hub_service.py          # Hue lights + Sonos + mode control via Home Hub
-      seed_data.py                 # 223 ingredient hierarchy seed
+      seed_data.py                 # Ingredient hierarchy seed
     utils/
       logger.py                    # Dual handler (console + rotating JSON)
   frontend/
     src/
-      pages/                       # 7 React pages
+      pages/                       # React screens
       components/                  # Reusable components
       hooks/                       # useApi, usePartyMode, usePolling
       types/                       # TypeScript interfaces
       lib/                         # API client
-  tests/                           # 186 tests (pytest + pytest-asyncio)
+  tests/                           # pytest + pytest-asyncio
   docs/
     PROJECT_SPEC.md                # This file
 ```
 
-## Testing
+## Verification
 
-**186 tests across 14 files — all passing, ~10s runtime.**
-
-| Layer | Files | Tests | Key Coverage |
-|-------|-------|-------|-------------|
-| Unit — services | 7 | 133 | suggestion_engine 80%, order_service 89%, inventory 100%, party 96% |
-| API integration | 7 | 53 | All endpoint groups: CRUD, state transitions, validation errors |
-
-**Stack:** pytest + pytest-asyncio, in-memory SQLite per test, httpx AsyncClient for API tests.
-
-**Run:** `python -m pytest tests/ -v` or with coverage: `python -m pytest tests/ --cov=backend`
-
-```
-tests/
-  conftest.py                      # Async engine, session, 6 data factory fixtures
-  unit/
-    test_import_pipeline.py        # normalize_measurement, infer_cocktail_color
-    test_order_service.py          # State machine (10 transitions), stock deduction
-    test_suggestion_engine.py      # Inventory set, tolerance, substitutions, shopping list
-    test_inventory_service.py      # Stock clamping, low stock, descendant matching
-    test_party_service.py          # Session lifecycle, stats, menu filtering
-    test_barcode_service.py        # Volume/product parsing
-    test_home_hub_service.py       # hex_to_hue_state, mocked HTTP
-  api/
-    conftest.py                    # httpx AsyncClient with DB override
-    test_health_api.py             # /health, /api/status
-    test_ingredients_api.py        # CRUD + tree + search
-    test_bottles_api.py            # CRUD + stock adjust + low stock
-    test_recipes_api.py            # CRUD + slug + favorite + scale + search
-    test_orders_api.py             # Create, transitions, complete, cancel
-    test_suggestions_api.py        # Suggestions, random, shopping list
-    test_party_api.py              # Activate, deactivate, history, menu
-```
+[Run the checks](../README.md#check-a-change). API tests override the database session with in-memory SQLite. The shared fixtures disconnect HomeHub. [Hosting tests](../tests/api/test_hosting.py) cover callback, queue, timer, summary, stock visibility and delivery behavior.
 
 ## Non-Goals
 - User authentication / accounts
@@ -252,4 +218,4 @@ tests/
 - Recipe rating / social features
 - POS / payment processing
 - Mobile native app (web-first, responsive)
-- Cloud hosting (LAN-only for now, Railway migration path exists)
+- Cloud hosting of the LAN service

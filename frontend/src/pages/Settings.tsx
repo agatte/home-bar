@@ -1,18 +1,16 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { QRCodeSVG } from 'qrcode.react';
 import type { Recipe } from '../types';
-import { usePartyMode } from '../hooks/usePartyMode';
+import { useOutletContext } from 'react-router-dom';
+import type { usePartyMode } from '../hooks/usePartyMode';
 import { useApi } from '../hooks/useApi';
 import api from '../lib/api';
 
-function useLocalIp() {
-  const { data } = useApi<{ local_ip: string }>('/health');
-  return data?.local_ip || window.location.hostname;
-}
-
 export default function Settings() {
-  const party = usePartyMode();
-  const { data: recipesData } = useApi<{ recipes: Recipe[]; total: number }>('/api/recipes/?limit=200');
+  const party = useOutletContext<ReturnType<typeof usePartyMode>>();
+  const { data: recipesData, error: menuError, refetch: refreshMenu } =
+    useApi<{ recipes: Pick<Recipe, 'id' | 'name' | 'category'>[] }>('/api/party/options');
+  const { data: health } = useApi<{ local_ip: string; controls_configured: boolean }>('/health');
   const allRecipes = recipesData?.recipes || [];
 
   const [importing, setImporting] = useState(false);
@@ -22,43 +20,48 @@ export default function Settings() {
   // Party controls
   const [partyName, setPartyName] = useState('');
   const [selectedRecipeIds, setSelectedRecipeIds] = useState<Set<number>>(new Set());
-  const [venmoUsername, setVenmoUsername] = useState('');
+  const [editedUsername, setVenmoUsername] = useState<string | null>(null);
+  const venmoUsername = editedUsername ?? party.venmo_username ?? '';
+  const [actionError, setActionError] = useState('');
+  const [tipMessage, setTipMessage] = useState('');
+  const [copyMessage, setCopyMessage] = useState('');
   const [recipeFilter, setRecipeFilter] = useState('');
   const [activating, setActivating] = useState(false);
-
-  useEffect(() => {
-    if (party.venmo_username) setVenmoUsername(party.venmo_username);
-  }, [party.venmo_username]);
 
   const handleSeed = async () => {
     setImporting(true); setImportError(''); setImportStats(null);
     try {
       const stats = await api.post<{ imported: number; skipped: number; errors: number; total_fetched: number }>('/api/seed/cocktaildb');
       setImportStats(stats);
-    } catch (err: any) { setImportError(err.message); }
+      refreshMenu();
+    } catch (err) { setImportError(err instanceof Error ? err.message : 'Import failed'); }
     setImporting(false);
   };
 
-  const handleActivate = async () => {
+  const partyAction = async (action: string, body?: unknown) => {
     setActivating(true);
+    setActionError('');
     try {
-      await api.post('/api/party/activate', {
-        name: partyName.trim() || null,
-        menu_recipe_ids: selectedRecipeIds.size > 0 ? [...selectedRecipeIds] : null,
-      });
+      await api.post(`/api/party/${action}`, body);
       party.refetch();
-    } catch { /* */ }
-    setActivating(false);
+    } catch (err) {
+      setActionError(err instanceof Error ? err.message : 'Could not update party');
+    } finally {
+      setActivating(false);
+    }
   };
 
-  const handleDeactivate = async () => {
-    await api.post('/api/party/deactivate');
-    party.refetch();
-  };
+  const handleActivate = () => partyAction('activate', {
+    name: partyName.trim() || null,
+    menu_recipe_ids: selectedRecipeIds.size ? [...selectedRecipeIds] : null,
+  });
 
   const handleVenmoSave = async () => {
-    if (!venmoUsername.trim()) return;
-    await api.put('/api/party/venmo', { username: venmoUsername.trim() });
+    try {
+      await api.put('/api/party/venmo', { username: venmoUsername.trim() });
+      setTipMessage(venmoUsername.trim() ? 'Saved' : 'Tip link removed');
+      party.refetch();
+    } catch { setTipMessage('Unable to save. Try again.'); }
   };
 
   const toggleRecipe = (id: number) => {
@@ -74,18 +77,36 @@ export default function Settings() {
     ? allRecipes.filter(r => r.name.toLowerCase().includes(recipeFilter.toLowerCase()))
     : allRecipes;
 
-  const localIp = useLocalIp();
-  const guestUrl = `http://${localIp}:8001/menu`;
+  const url = new URL('/menu', window.location.origin);
+  if (['localhost', '127.0.0.1', '[::1]'].includes(url.hostname) && health?.local_ip) {
+    url.hostname = health.local_ip;
+    url.port = '8001';
+  }
+  const guestUrl = url.href;
+  const copyLink = async () => {
+    try {
+      await navigator.clipboard.writeText(guestUrl);
+      setCopyMessage('Copied');
+    } catch {
+      document.querySelector<HTMLInputElement>('#guest-link')?.select();
+      setCopyMessage('Link selected. Copy it from the field above.');
+    }
+  };
 
   return (
     <div className="max-w-2xl mx-auto">
       <h1 className="text-4xl text-[var(--text-primary)] mb-10" style={{ fontFamily: "'Playfair Display', serif" }}>Settings</h1>
 
       {/* PARTY MODE */}
-      <div className="glass-card p-8 mb-6">
-        <h2 className="text-xs uppercase tracking-[0.2em] text-[var(--text-muted)] mb-5">Party Mode</h2>
+      <div className="glass-card p-4 sm:p-8 mb-6">
+        <h2 className="text-xs uppercase tracking-[0.2em] text-[var(--text-muted)] mb-3">Party Mode</h2>
+        {health && !health.controls_configured && <p className="mb-5 text-sm text-[var(--text-muted)]">
+          Orders and timers work independently. HomeHub lighting and music controls are not configured.
+        </p>}
 
-        {party.active ? (
+        {actionError && <p role="alert" className="mb-3 text-red-300">{actionError}</p>}
+        {party.loading ? <p>Checking party status…</p> : party.error ?
+          <button onClick={party.refetch}>Party status unavailable. Retry</button> : party.active ? (
           <div>
             <div className="flex items-center gap-3 mb-4">
               <span className="w-2.5 h-2.5 rounded-full bg-[var(--gold)] animate-pulse" />
@@ -95,10 +116,11 @@ export default function Settings() {
 
             {/* Live stats */}
             {party.session?.order_counts && (
-              <div className="grid grid-cols-3 gap-3 mb-6">
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-6">
                 {[
                   ['Pending', party.session.order_counts.pending || 0],
                   ['Making', party.session.order_counts.making || 0],
+                  ['Ready', party.session.order_counts.ready || 0],
                   ['Delivered', party.session.order_counts.delivered || 0],
                 ].map(([label, count]) => (
                   <div key={label as string} className="text-center p-3 rounded-xl" style={{ background: 'var(--bg-base)' }}>
@@ -111,18 +133,20 @@ export default function Settings() {
 
             {/* Guest menu link + QR code */}
             <div className="p-5 rounded-xl mb-6" style={{ background: 'var(--bg-base)', border: '1px solid var(--border)' }}>
-              <p className="text-xs text-[var(--text-muted)] mb-3">Share with guests:</p>
-              <div className="flex gap-5 items-start">
+              <p className="text-xs text-[var(--text-muted)] mb-3">Guest menu · Requires access to this network</p>
+              <div className="flex flex-col sm:flex-row gap-5 items-center">
                 {/* QR Code */}
                 <div className="shrink-0 p-3 rounded-xl bg-white">
                   <QRCodeSVG value={guestUrl} size={120} bgColor="#ffffff" fgColor="#1a1a1a" level="M" />
                 </div>
                 {/* URL + copy */}
-                <div className="flex-1 min-w-0">
+                <div className="w-full sm:flex-1 min-w-0">
                   <p className="text-xs text-[var(--text-muted)] mb-2">Or share this link:</p>
-                  <code className="block text-sm text-[var(--gold)] bg-transparent py-1 break-all">{guestUrl}</code>
+                  <input id="guest-link" aria-label="Guest menu URL" readOnly value={guestUrl}
+                    className="block w-full text-sm text-[var(--gold)] bg-transparent py-1" />
+                  <span role="status" className="text-sm">{copyMessage}</span>
                   <button
-                    onClick={() => navigator.clipboard.writeText(guestUrl)}
+                    onClick={copyLink}
                     className="mt-3 px-4 py-2 text-xs rounded-lg cursor-pointer transition-colors"
                     style={{ background: 'var(--gold-dim)', color: 'var(--gold)', border: '1px solid var(--gold-border)' }}
                   >
@@ -134,14 +158,14 @@ export default function Settings() {
 
             <div className="flex gap-3">
               <button
-                onClick={async () => { await api.post('/api/party/last-call'); party.refetch(); }}
+                disabled={activating || party.last_call} onClick={() => partyAction('last-call')}
                 className="flex-1 py-3 rounded-xl text-sm font-medium cursor-pointer transition-all border"
                 style={{ borderColor: 'var(--gold-border)', color: 'var(--gold)', background: 'var(--gold-dim)' }}
               >
-                Last Call (15 min fade)
+                {party.last_call ? 'Last Call in progress' : 'Last Call (15 min)'}
               </button>
               <button
-                onClick={handleDeactivate}
+                disabled={activating} onClick={() => partyAction('deactivate')}
                 className="flex-1 py-3 rounded-xl text-sm font-medium cursor-pointer transition-all border"
                 style={{ borderColor: '#ef444440', color: '#ef4444', background: 'rgba(239,68,68,0.05)' }}
               >
@@ -162,7 +186,7 @@ export default function Settings() {
                 type="text"
                 value={partyName}
                 onChange={(e) => setPartyName(e.target.value)}
-                placeholder="Friday Night Cocktails"
+                aria-label="Party name" placeholder="Friday Night Cocktails"
                 className="w-full bg-[var(--bg-base)] border border-[var(--border)] rounded-xl px-4 py-2.5 text-sm text-[var(--text-primary)] placeholder-[var(--text-muted)] focus:border-[var(--gold-border)] focus:outline-none"
               />
             </div>
@@ -175,18 +199,19 @@ export default function Settings() {
                 </label>
                 <div className="flex gap-2">
                   <button onClick={selectAll} className="text-xs text-[var(--gold)] cursor-pointer">All</button>
-                  <button onClick={selectNone} className="text-xs text-[var(--text-muted)] cursor-pointer">None</button>
+                  <button onClick={selectNone} className="text-xs text-[var(--text-muted)] cursor-pointer">Reset</button>
                 </div>
               </div>
               <input
                 type="text"
                 value={recipeFilter}
                 onChange={(e) => setRecipeFilter(e.target.value)}
-                placeholder="Filter recipes..."
+                aria-label="Filter recipes" placeholder="Filter recipes..."
                 className="w-full bg-[var(--bg-base)] border border-[var(--border)] rounded-xl px-4 py-2 text-sm text-[var(--text-primary)] placeholder-[var(--text-muted)] focus:border-[var(--gold-border)] focus:outline-none mb-2"
               />
+              {menuError && <button onClick={refreshMenu}>Menu unavailable. Retry</button>}
               <div className="max-h-48 overflow-y-auto rounded-xl border border-[var(--border)]" style={{ background: 'var(--bg-base)' }}>
-                {filteredRecipes.slice(0, 50).map((r) => (
+                {filteredRecipes.map((r) => (
                   <label key={r.id} className="flex items-center gap-3 px-3 py-2 hover:bg-[var(--bg-elevated)] cursor-pointer text-sm">
                     <input
                       type="checkbox"
@@ -203,7 +228,7 @@ export default function Settings() {
 
             <button
               onClick={handleActivate}
-              disabled={activating}
+              disabled={activating || !allRecipes.length}
               className="w-full py-3.5 rounded-xl font-medium cursor-pointer transition-all disabled:opacity-50"
               style={{ background: 'var(--gold)', color: '#000' }}
             >
@@ -214,10 +239,10 @@ export default function Settings() {
       </div>
 
       {/* PARTY HISTORY */}
-      <PartyHistory />
+      <PartyHistory key={party.session?.id ?? "closed"} />
 
       {/* VENMO */}
-      <div className="glass-card p-8 mb-6">
+      <div className="glass-card p-4 sm:p-8 mb-6">
         <h2 className="text-xs uppercase tracking-[0.2em] text-[var(--text-muted)] mb-5">Tip Jar</h2>
         <p className="text-sm text-[var(--text-muted)] mb-4">
           Set your Venmo username to show a tip button on the guest menu.
@@ -226,9 +251,9 @@ export default function Settings() {
           <input
             type="text"
             value={venmoUsername}
-            onChange={(e) => setVenmoUsername(e.target.value)}
-            placeholder="YourVenmoUsername"
-            className="flex-1 bg-[var(--bg-base)] border border-[var(--border)] rounded-xl px-4 py-2.5 text-sm text-[var(--text-primary)] placeholder-[var(--text-muted)] focus:border-[var(--gold-border)] focus:outline-none"
+            onChange={(e) => { setVenmoUsername(e.target.value); setTipMessage(''); }}
+            aria-label="Tip username" placeholder="YourVenmoUsername"
+            className="min-w-0 flex-1 bg-[var(--bg-base)] border border-[var(--border)] rounded-xl px-4 py-2.5 text-sm text-[var(--text-primary)] placeholder-[var(--text-muted)] focus:border-[var(--gold-border)] focus:outline-none"
           />
           <button
             onClick={handleVenmoSave}
@@ -240,8 +265,10 @@ export default function Settings() {
         </div>
       </div>
 
+      <p role="status">{tipMessage}</p>
+
       {/* DATA */}
-      <div className="glass-card p-8 mb-6">
+      <div className="glass-card p-4 sm:p-8 mb-6">
         <h2 className="text-xs uppercase tracking-[0.2em] text-[var(--text-muted)] mb-5">Data Management</h2>
         <p className="text-sm text-[var(--text-muted)] mb-5">Import cocktail recipes from TheCocktailDB.</p>
         <button onClick={handleSeed} disabled={importing}
@@ -265,10 +292,10 @@ export default function Settings() {
       <IgnoredIngredients />
 
       {/* ABOUT */}
-      <div className="glass-card p-8">
+      <div className="glass-card p-4 sm:p-8">
         <h2 className="text-xs uppercase tracking-[0.2em] text-[var(--text-muted)] mb-5">About</h2>
         <dl className="text-sm space-y-3">
-          {[['Version', '0.3.0'], ['Backend', 'FastAPI + SQLite'], ['Port', '8001']].map(([l, v]) => (
+          {[['Backend', 'FastAPI + SQLite'], ['Port', '8001']].map(([l, v]) => (
             <div key={l} className="flex justify-between"><dt className="text-[var(--text-muted)]">{l}</dt><dd className="font-mono text-xs text-[var(--text-secondary)]">{v}</dd></div>
           ))}
         </dl>
@@ -294,7 +321,7 @@ function IgnoredIngredients() {
   };
 
   return (
-    <div className="glass-card p-8 mb-6">
+    <div className="glass-card p-4 sm:p-8 mb-6">
       <h2 className="text-xs uppercase tracking-[0.2em] text-[var(--text-muted)] mb-3">Ignored Ingredients</h2>
       <p className="text-sm text-[var(--text-muted)] mb-5">
         Ingredients you'll never have. Recipes won't penalize you for missing these — they'll show as makeable. Add via the
@@ -360,7 +387,7 @@ function PartyHistory() {
   };
 
   return (
-    <div className="glass-card p-8 mb-6">
+    <div className="glass-card p-4 sm:p-8 mb-6">
       <h2 className="text-xs uppercase tracking-[0.2em] text-[var(--text-muted)] mb-5">Party History</h2>
       <div className="space-y-4">
         {sessions.map((s) => (
@@ -375,7 +402,7 @@ function PartyHistory() {
               </div>
             </div>
             {s.stats && (
-              <div className="grid grid-cols-4 gap-3">
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
                 <div className="text-center">
                   <div className="text-lg font-mono text-[var(--gold)]">{s.stats.total_orders}</div>
                   <div className="text-xs text-[var(--text-muted)]">Drinks</div>

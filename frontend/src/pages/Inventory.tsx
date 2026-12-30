@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { Bottle, Ingredient } from '../types';
 import { useApi } from '../hooks/useApi';
 import api from '../lib/api';
@@ -12,9 +12,10 @@ interface InventoryCounts {
 }
 
 export default function Inventory() {
-  const { data, refetch } = useApi<{ bottles: Bottle[]; count: number }>('/api/bottles/');
+  const { data, refetch, error: bottleError, loading: bottlesLoading } = useApi<{ bottles: Bottle[]; count: number }>('/api/bottles/');
   const [tree, setTree] = useState<Ingredient[]>([]);
   const [treeLoading, setTreeLoading] = useState(true);
+  const [saveError, setSaveError] = useState('');
   const [treeError, setTreeError] = useState('');
 
   const [search, setSearch] = useState('');
@@ -33,7 +34,7 @@ export default function Inventory() {
       .finally(() => setTreeLoading(false));
   }, []);
 
-  const bottles = data?.bottles ?? [];
+  const bottles = useMemo(() => data?.bottles ?? [], [data]);
 
   const bottleByIngredientId = useMemo(() => {
     const m = new Map<number, Bottle>();
@@ -53,13 +54,13 @@ export default function Inventory() {
     return m;
   }, [tree]);
 
-  const isStocked = (ingredientId: number) => STOCKED_ROOTS.has(ingToRoot.get(ingredientId) || '');
+  const isStocked = useCallback((ingredientId: number) => STOCKED_ROOTS.has(ingToRoot.get(ingredientId) || ''), [ingToRoot]);
 
   // Pre-compute owned/total per root from the unfiltered tree so counts don't shift with filters
   const rootCounts = useMemo(() => {
     const m = new Map<string, { owned: number; total: number }>();
     const walkLeaves = (n: Ingredient, root: string) => {
-      if (!n.children || n.children.length === 0) {
+      if (!n.children?.length || bottleByIngredientId.has(n.id)) {
         const c = m.get(root) || { owned: 0, total: 0 };
         c.total++;
         if (bottleByIngredientId.has(n.id)) c.owned++;
@@ -85,7 +86,7 @@ export default function Inventory() {
       }
     }
     return { stocked, pantry, lowStock };
-  }, [bottles, ingToRoot]);
+  }, [bottles, isStocked]);
 
   // Filter tree: search → only mine → low stock
   const filteredTree = useMemo(() => {
@@ -95,8 +96,9 @@ export default function Inventory() {
         .map(filterNode)
         .filter((c): c is Ingredient => c !== null);
 
-      const matchesSearch = !q || node.name.toLowerCase().includes(q);
       const owned = bottleByIngredientId.get(node.id);
+      const matchesSearch = !q || node.name.toLowerCase().includes(q)
+        || !!owned?.name.toLowerCase().includes(q) || !!owned?.brand?.toLowerCase().includes(q);
       const ownedMatchesLow =
         owned && isStocked(node.id) && owned.current_amount_pct <= owned.low_stock_threshold;
 
@@ -110,7 +112,7 @@ export default function Inventory() {
       return null;
     };
     return tree.map(filterNode).filter((n): n is Ingredient => n !== null);
-  }, [tree, search, onlyMine, lowOnly, bottleByIngredientId, ingToRoot]);
+  }, [tree, search, onlyMine, lowOnly, bottleByIngredientId, isStocked]);
 
   const filterActive = !!search.trim() || onlyMine || lowOnly;
 
@@ -144,9 +146,10 @@ export default function Inventory() {
         volume_ml: 750,
         current_amount_pct: 100,
       });
+      setSaveError('');
       refetch();
     } catch (err) {
-      console.error(err);
+      setSaveError(err instanceof Error ? err.message : 'Inventory could not be saved');
     } finally {
       markBusy(ing.id, false);
     }
@@ -156,27 +159,30 @@ export default function Inventory() {
     try {
       await api.delete(`/api/bottles/${bottleId}`);
       if (expandedBottle === bottleId) setExpandedBottle(null);
+      setSaveError('');
       refetch();
     } catch (err) {
-      console.error(err);
+      setSaveError(err instanceof Error ? err.message : 'Inventory could not be saved');
     }
   };
 
   const handleStockChange = async (bottleId: number, pct: number) => {
     try {
       await api.patch(`/api/bottles/${bottleId}/stock`, { amount_pct: pct });
+      setSaveError('');
       refetch();
     } catch (err) {
-      console.error(err);
+      setSaveError(err instanceof Error ? err.message : 'Inventory could not be saved');
     }
   };
 
   const handleNotesUpdate = async (bottleId: number, notes: string) => {
     try {
       await api.put(`/api/bottles/${bottleId}`, { notes: notes.trim() || null });
+      setSaveError('');
       refetch();
     } catch (err) {
-      console.error(err);
+      setSaveError(err instanceof Error ? err.message : 'Inventory could not be saved');
     }
   };
 
@@ -229,10 +235,12 @@ export default function Inventory() {
         </button>
       </div>
 
+      {saveError && <p role="alert" className="text-red-300">{saveError}</p>}
+      {bottleError && <p role="alert" className="text-red-400">Could not load bottles. <button onClick={refetch}>Retry</button></p>}
       {treeLoading && <p className="text-[var(--text-muted)] text-center py-20">Loading...</p>}
       {treeError && <p className="text-red-400 text-center py-20">{treeError}</p>}
 
-      {!treeLoading && !treeError && filteredTree.length === 0 && (
+      {!bottleError && !bottlesLoading && !treeLoading && !treeError && filteredTree.length === 0 && (
         <div className="text-center py-24">
           <h2 className="text-2xl text-[var(--text-muted)] mb-3">
             {bottles.length === 0
@@ -243,7 +251,7 @@ export default function Inventory() {
       )}
 
       <div className="border border-[var(--border)] rounded-xl overflow-hidden">
-        {filteredTree.map((root) => (
+        {!bottleError && !bottlesLoading && filteredTree.map((root) => (
           <CategoryNode
             key={root.id}
             node={root}
@@ -304,7 +312,7 @@ function CategoryNode(props: NodeProps) {
           role="button"
           tabIndex={0}
           onClick={() => toggleExpanded(node.id)}
-          onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggleExpanded(node.id); } }}
+          onKeyDown={(e) => { if (e.target !== e.currentTarget) return; if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggleExpanded(node.id); } }}
           className="flex items-center gap-2 px-4 py-3 bg-[var(--bg-surface)] hover:bg-[var(--bg-base)]/50 border-b border-[var(--border)] cursor-pointer"
         >
           <span className={`inline-block text-[var(--text-muted)] text-xs w-3 transition-transform ${open ? 'rotate-90' : ''}`}>▶</span>
@@ -387,7 +395,7 @@ function Row(props: RowProps) {
         role="button"
         tabIndex={0}
         onClick={handleRowClick}
-        onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); handleRowClick(); } }}
+        onKeyDown={(e) => { if (e.target !== e.currentTarget) return; if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); handleRowClick(); } }}
         className={`flex items-center gap-2 px-3 py-2.5 hover:bg-stone-800/30 cursor-pointer border-b border-[var(--border-subtle)]/40 ${
           owned ? 'bg-[var(--bg-base)]/20' : ''
         }`}
@@ -438,6 +446,10 @@ function Row(props: RowProps) {
           </button>
         )}
 
+        {hasChildren && owned && (
+          <button onClick={e => { e.stopPropagation(); setExpandedBottle(detailOpen ? null : owned.id); }}
+            className="px-2 py-1 text-xs text-[var(--gold)]">Edit</button>
+        )}
         {hasChildren && (
           <span className="text-xs text-[var(--text-muted)]">
             {countOwned(node, props.bottleByIngredientId)} owned
@@ -536,9 +548,10 @@ function StockedDetail({ bottle, padLeft, onStockChange, onNotesUpdate, onRemove
           max={100}
           value={pct}
           onChange={(e) => setPct(parseInt(e.target.value, 10))}
-          onMouseUp={() => onStockChange(pct)}
-          onTouchEnd={() => onStockChange(pct)}
-          className="flex-1 cursor-pointer accent-[var(--gold)]"
+          aria-label="Stock percentage"
+          onPointerUp={e => onStockChange(Number(e.currentTarget.value))}
+          onKeyUp={e => { if (pct !== bottle.current_amount_pct) onStockChange(Number(e.currentTarget.value)); }}
+          className="min-w-0 flex-1 cursor-pointer accent-[var(--gold)]"
         />
         <span className={`text-xs font-mono w-9 text-right ${stockTextColor(pct)}`}>{pct}%</span>
       </div>

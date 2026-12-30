@@ -1,21 +1,24 @@
+import DrinkImage from './DrinkImage';
 import { Link } from 'react-router-dom';
 import { useApi } from '../hooks/useApi';
 import type { Recipe } from '../types';
 
 interface CocktailOfTheDayProps {
   variant?: 'dark' | 'light';
+  menu?: { id: number }[];
   linkable?: boolean;
   onSelect?: (recipe: Recipe) => void;
 }
 
 export default function CocktailOfTheDay({
   variant = 'dark',
+  menu,
   linkable = true,
   onSelect,
 }: CocktailOfTheDayProps) {
   const { data: recipe, loading } = useApi<Recipe>('/api/suggestions/cocktail-of-the-day');
 
-  if (loading || !recipe) return null;
+  if (loading || !recipe || (menu && !menu.some(item => item.id === recipe.id))) return null;
 
   const isLight = variant === 'light';
   const content = (
@@ -32,28 +35,11 @@ export default function CocktailOfTheDay({
       {!isLight && (
         <div className="absolute inset-0 border border-[var(--gold-border)] rounded-2xl pointer-events-none" />
       )}
-      {recipe.image_url ? (
-        <img
-          src={recipe.image_url}
-          alt={recipe.name}
-          className="w-24 h-24 rounded-xl object-cover shrink-0"
-        />
-      ) : (
-        <div
-          className="w-24 h-24 rounded-xl shrink-0"
-          style={{
-            background: recipe.color_hex
-              ? `${recipe.color_hex}30`
-              : isLight
-                ? '#f0ece6'
-                : 'var(--bg-elevated)',
-          }}
-        />
-      )}
+      <DrinkImage drink={recipe} className="w-16 h-16 sm:w-24 sm:h-24 rounded-xl shrink-0 object-cover" />
       <div className="min-w-0 flex-1">
         <p
           className="text-xs uppercase tracking-[0.2em] mb-1.5"
-          style={{ color: isLight ? '#a09890' : 'var(--gold)' }}
+          style={{ color: isLight ? '#6b6560' : 'var(--gold)' }}
         >
           Featured Tonight
         </p>
@@ -66,7 +52,7 @@ export default function CocktailOfTheDay({
         >
           {recipe.name}
         </h3>
-        <div className="flex items-center gap-2 text-xs">
+        <div className="flex flex-wrap items-center gap-2 text-xs">
           <span
             className="px-2.5 py-0.5 rounded-full capitalize"
             style={
@@ -78,7 +64,7 @@ export default function CocktailOfTheDay({
             {recipe.category}
           </span>
           {recipe.glass_type && (
-            <span style={{ color: isLight ? '#a09890' : 'var(--text-muted)' }}>
+            <span style={{ color: isLight ? '#6b6560' : 'var(--text-muted)' }}>
               {recipe.glass_type}
             </span>
           )}

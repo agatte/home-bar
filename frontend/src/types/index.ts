@@ -129,6 +129,7 @@ export interface PartySession {
 }
 
 export interface PartyState {
+  last_call?: boolean;
   active: boolean;
   session: PartySession | null;
   venmo_username: string | null;

@@ -9,10 +9,11 @@ const baseNavItems = [
 ];
 
 export default function Layout() {
-  const { active, session } = usePartyMode();
+  const party = usePartyMode();
+  const { active, session } = party;
   const pendingCount = session?.order_counts?.pending || 0;
   const makingCount = session?.order_counts?.making || 0;
-  const activeOrders = pendingCount + makingCount;
+  const activeOrders = pendingCount + makingCount + (session?.order_counts?.ready || 0);
 
   const navItems = active
     ? [
@@ -32,13 +33,13 @@ export default function Layout() {
       {/* Nav bar */}
       <header className="sticky top-0 z-50 border-b border-[var(--border-subtle)]"
         style={{ background: 'rgba(10, 10, 10, 0.8)', backdropFilter: 'blur(24px)', WebkitBackdropFilter: 'blur(24px)' }}>
-        <div className="max-w-6xl mx-auto px-4 sm:px-6 flex items-center justify-between h-14 sm:h-16">
-          <NavLink to="/" className="flex items-center gap-3 group cursor-pointer">
+        <div className="max-w-6xl mx-auto px-4 sm:px-6 flex items-center justify-between min-h-14 md:h-16 gap-2">
+          <NavLink to="/" aria-label="Home Bar" className="hidden md:flex items-center gap-3 group cursor-pointer">
             <div className="w-8 h-8 rounded-full border border-[var(--gold-border)] flex items-center justify-center"
               style={{ background: 'var(--gold-dim)' }}>
               <span className="text-[var(--gold)] text-xs font-bold" style={{ fontFamily: "'Playfair Display', serif" }}>HB</span>
             </div>
-            <span className="hidden sm:inline text-lg font-medium tracking-tight text-gold-gradient whitespace-nowrap"
+            <span className="hidden lg:inline text-lg font-medium tracking-tight text-gold-gradient whitespace-nowrap"
               style={{ fontFamily: "'Playfair Display', Georgia, serif" }}>
               Home Bar
             </span>
@@ -51,13 +52,13 @@ export default function Layout() {
               </span>
             )}
           </NavLink>
-          <nav className="flex gap-1">
+          <nav aria-label="Main" className={`w-full md:w-auto grid ${active ? 'grid-cols-3 sm:grid-cols-6' : 'grid-cols-4'} md:flex gap-1 py-1`}>
             {navItems.map(({ to, label }) => (
               <NavLink
                 key={to}
                 to={to}
                 className={({ isActive }) =>
-                  `relative px-2.5 sm:px-4 py-2 rounded-full text-[12px] sm:text-[13px] font-medium tracking-wide transition-all duration-300 cursor-pointer ${
+                  `relative text-center px-1 md:px-2 lg:px-4 py-3 whitespace-nowrap rounded-full text-[12px] sm:text-[13px] font-medium tracking-wide transition-all duration-300 cursor-pointer ${
                     isActive
                       ? 'text-[var(--gold)] bg-[var(--gold-dim)] border border-[var(--gold-border)]'
                       : 'text-[var(--text-muted)] hover:text-[var(--text-secondary)] border border-transparent'
@@ -67,7 +68,7 @@ export default function Layout() {
                 {label}
                 {/* Order count badge */}
                 {to === '/orders' && activeOrders > 0 && (
-                  <span className="absolute -top-1 -right-1 w-5 h-5 flex items-center justify-center rounded-full text-[10px] font-bold text-black"
+                  <span className="absolute top-0 right-0 md:-top-1 md:-right-1 w-5 h-5 flex items-center justify-center rounded-full text-[10px] font-bold text-black"
                     style={{ background: 'var(--gold)' }}>
                     {activeOrders}
                   </span>
@@ -79,8 +80,8 @@ export default function Layout() {
       </header>
 
       {/* Main content */}
-      <main className="flex-1 max-w-6xl w-full mx-auto px-6 py-10 relative z-10">
-        <Outlet />
+      <main className="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 py-6 sm:py-10 relative z-10">
+        <Outlet context={party} />
       </main>
 
       {/* Footer accent line */}

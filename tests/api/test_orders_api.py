@@ -6,6 +6,10 @@ import pytest
 
 class TestOrdersCRUD:
 
+    @pytest.fixture(autouse=True)
+    async def open_party(self, client):
+        assert (await client.post("/api/party/activate")).status_code == 200
+
     async def _create_recipe(self, client):
         resp = await client.post("/api/recipes/", json={
             "name": "Test Cocktail",

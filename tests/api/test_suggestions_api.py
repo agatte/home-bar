@@ -1,5 +1,4 @@
 """API tests for suggestion endpoints."""
-import pytest
 
 
 class TestSuggestionsAPI:

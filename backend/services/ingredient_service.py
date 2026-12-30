@@ -5,7 +5,7 @@ from typing import Optional
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from backend.models import Ingredient, IngredientSubstitution, RecipeIngredient
+from backend.models import Bottle, Ingredient, IngredientSubstitution, RecipeIngredient
 
 logger = logging.getLogger("home_bar.ingredients")
 
@@ -43,7 +43,7 @@ async def get_tree(session: AsyncSession) -> list[dict]:
 
 
 async def get_recipe_referenced_tree(session: AsyncSession) -> list[dict]:
-    """Tree limited to ingredients referenced by recipes (and their ancestors).
+    """Keep ingredients referenced by recipes or active bottles, plus ancestors.
 
     Any ingredient directly used in a recipe is kept; ancestor nodes are kept
     too so the path from root to a referenced ingredient stays connected.
@@ -55,6 +55,9 @@ async def get_recipe_referenced_tree(session: AsyncSession) -> list[dict]:
         select(RecipeIngredient.ingredient_id).distinct()
     )
     used_ids = {row[0] for row in used_result.all() if row[0] is not None}
+
+    stocked = await session.scalars(select(Bottle.ingredient_id).where(Bottle.is_active.is_(True)))
+    used_ids.update(stocked)
 
     keep_ids: set[int] = set()
     for ing_id in used_ids:

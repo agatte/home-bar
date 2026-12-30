@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useState } from 'react';
+import DrinkImage from '../components/DrinkImage';
+import { useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import type { Order, Recipe } from '../types';
 import { usePolling } from '../hooks/usePolling';
@@ -12,7 +13,7 @@ type AdvanceLabel = 'Start Making' | 'Mark Ready' | 'Delivered';
 
 export default function Bartender() {
   const navigate = useNavigate();
-  const { data: ordersData, refetch } = usePolling<{ orders: Order[] }>('/api/orders', 2500);
+  const { data: ordersData, refetch, error: queueError, loading } = usePolling<{ orders: Order[] }>('/api/orders/queue', 2500);
 
   const orders = ordersData?.orders ?? [];
   const making = orders.filter(o => o.status === 'making').sort(byCreatedAt);
@@ -24,7 +25,7 @@ export default function Bartender() {
   // before the host starts the next one.
   const current: Order | null = making[0] ?? ready[0] ?? pending[0] ?? null;
   const upNext = current
-    ? [...pending, ...making.slice(1), ...ready.slice(1)].filter(o => o.id !== current.id).slice(0, 3)
+    ? [...making, ...ready, ...pending].filter(o => o.id !== current.id).slice(0, 3)
     : [];
 
   // Checked-off steps — keyed by order id so switching orders resets state naturally
@@ -38,7 +39,7 @@ export default function Bartender() {
   };
 
   // Fetch recipe detail for the current order (includes ingredients)
-  const { data: recipe } = useApi<Recipe>(current ? `/api/recipes/${current.recipe_id}` : '');
+  const { data: recipe, error: recipeError } = useApi<Recipe>(current ? `/api/recipes/${current.recipe_id}` : '');
 
   const steps = useMemo(
     () => (recipe ? parseSteps(recipe.instructions, recipe.ingredients || []) : []),
@@ -48,17 +49,15 @@ export default function Bartender() {
   const accent = recipe?.color_hex || 'var(--gold)';
   const accentSoft = recipe?.color_hex ? `${recipe.color_hex}20` : 'var(--gold-dim)';
 
-  // Clear lingering step state for orders that have disappeared from the board
-  useEffect(() => {
-    setCheckedSteps(prev => {
-      const active = new Set(orders.map(o => o.id));
-      const next: typeof prev = {};
-      for (const [id, set] of Object.entries(prev)) {
-        if (active.has(Number(id))) next[Number(id)] = set;
-      }
-      return next;
-    });
-  }, [orders]);
+  const [busy, setBusy] = useState(false);
+  const [failure, setFailure] = useState('');
+  const run = async (action: () => Promise<void>) => {
+    setBusy(true);
+    setFailure('');
+    try { await action(); }
+    catch { setFailure('Order could not be updated. Check the queue and retry.'); refetch(); }
+    finally { setBusy(false); }
+  };
 
   const advance = async () => {
     if (!current) return;
@@ -107,14 +106,18 @@ export default function Bartender() {
         >
           <span className="text-base">&larr;</span> Exit
         </button>
-        <p className="text-xs uppercase tracking-[0.25em] text-[var(--text-muted)]">
+        <p className="min-w-0 truncate px-2 text-xs uppercase tracking-[0.15em] text-[var(--text-muted)]">
           {current ? `Making for ${current.guest_name}` : 'Bartender'}
         </p>
         <div className="w-[76px]" />
       </header>
 
       {/* Empty state */}
-      {!current && (
+      {(queueError || recipeError || failure) && <p role="alert" className="p-4 text-center text-red-300">
+        {queueError ? 'Queue unavailable. Retrying…' : recipeError || failure}
+      </p>}
+      {loading && <p role="status" className="p-4">Loading queue…</p>}
+      {!current && !loading && !queueError && (
         <div className="flex-1 flex flex-col items-center justify-center text-center px-6 relative z-10">
           <h1 className="text-5xl font-medium text-[var(--text-secondary)] mb-4"
             style={{ fontFamily: "'Playfair Display', Georgia, serif" }}>
@@ -132,19 +135,12 @@ export default function Bartender() {
 
       {/* Main workspace */}
       {current && recipe && (
-        <div className="flex-1 flex relative z-10">
+        <div className="flex-1 flex flex-col md:flex-row relative z-10">
           {/* Current drink — main panel */}
-          <section className="flex-1 px-10 py-8 flex flex-col min-w-0">
+          <section className="flex-1 px-4 sm:px-8 py-6 flex flex-col min-w-0">
             {/* Recipe header */}
-            <div className="flex items-start gap-6 mb-8">
-              {recipe.image_url ? (
-                <img src={recipe.image_url} alt={recipe.name}
-                  className="w-28 h-28 rounded-2xl object-cover shrink-0"
-                  style={{ border: `1px solid ${accent}40` }} />
-              ) : (
-                <div className="w-28 h-28 rounded-2xl shrink-0"
-                  style={{ background: accentSoft, border: `1px solid ${accent}40` }} />
-              )}
+            <div className="flex items-start gap-3 sm:gap-6 mb-8">
+              <DrinkImage drink={recipe} className="w-16 h-16 sm:w-28 sm:h-28 rounded-2xl object-cover shrink-0" />
               <div className="min-w-0 flex-1">
                 <div className="flex flex-wrap items-center gap-2 mb-2">
                   <span className="text-xs uppercase tracking-[0.2em] px-2.5 py-1 rounded-full"
@@ -157,7 +153,7 @@ export default function Bartender() {
                     </span>
                   )}
                 </div>
-                <h1 className="text-5xl font-medium tracking-tight truncate"
+                <h1 className="text-3xl sm:text-5xl font-medium tracking-tight break-words"
                   style={{ fontFamily: "'Playfair Display', Georgia, serif" }}>
                   {recipe.name}
                 </h1>
@@ -174,7 +170,7 @@ export default function Bartender() {
             <div className="grid grid-cols-1 lg:grid-cols-5 gap-6 flex-1 min-h-0">
               {/* Ingredients */}
               <div className="lg:col-span-2">
-                <h2 className="text-xs uppercase tracking-[0.25em] text-[var(--text-muted)] mb-4">Ingredients</h2>
+                <h2 className="min-w-0 truncate px-2 text-xs uppercase tracking-[0.15em] text-[var(--text-muted)] mb-4">Ingredients</h2>
                 <ul className="space-y-0 glass-card p-5">
                   {(recipe.ingredients || []).filter(ri => !ri.is_garnish).map(ri => {
                     const { amount, unit } = convertToOz(ri.amount, ri.unit);
@@ -200,7 +196,7 @@ export default function Bartender() {
 
               {/* Steps */}
               <div className="lg:col-span-3">
-                <h2 className="text-xs uppercase tracking-[0.25em] text-[var(--text-muted)] mb-4">Steps</h2>
+                <h2 className="min-w-0 truncate px-2 text-xs uppercase tracking-[0.15em] text-[var(--text-muted)] mb-4">Steps</h2>
                 <ol className="space-y-3">
                   {steps.map((step, idx) => {
                     const checked = checkedSteps[current.id]?.has(idx) ?? false;
@@ -247,7 +243,7 @@ export default function Bartender() {
                                   durationSec={technique.durationSec}
                                   label={technique.label}
                                   accentColor={resolvedAccent}
-                                  resetKey={`${current.id}:${idx}`}
+                                  key={`${current.id}:${idx}`}
                                   onComplete={() => {
                                     if (!(checkedSteps[current.id]?.has(idx))) {
                                       toggleStep(current.id, idx);
@@ -266,13 +262,13 @@ export default function Bartender() {
             </div>
 
             {/* Action bar */}
-            <div className="mt-8 pt-6 border-t border-[var(--border-subtle)] flex gap-4">
+            <div className="mt-8 pt-6 border-t border-[var(--border-subtle)] flex flex-col sm:flex-row gap-3">
               {advanceLabel && (
                 <button
-                  onClick={advance}
-                  className="flex-1 h-[72px] rounded-2xl text-xl font-medium tracking-wide cursor-pointer transition-all active:scale-[0.99]"
+                  disabled={busy || !!queueError} onClick={() => run(advance)}
+                  className="sm:flex-1 min-h-14 sm:h-[72px] rounded-2xl text-xl font-medium tracking-wide cursor-pointer transition-all active:scale-[0.99]"
                   style={{
-                    background: accent,
+                    background: 'var(--gold)',
                     color: '#000',
                     boxShadow: `0 8px 30px -10px ${accent}`,
                   }}
@@ -281,8 +277,8 @@ export default function Bartender() {
                 </button>
               )}
               <button
-                onClick={cancel}
-                className="px-6 h-[72px] rounded-2xl text-base font-medium border cursor-pointer transition-colors"
+                disabled={busy || !!queueError} onClick={() => run(cancel)}
+                className="px-6 min-h-12 sm:h-[72px] rounded-2xl text-base font-medium border cursor-pointer transition-colors"
                 style={{
                   borderColor: 'var(--border)',
                   color: 'var(--text-muted)',
@@ -295,9 +291,9 @@ export default function Bartender() {
           </section>
 
           {/* Up Next */}
-          <aside className="w-[280px] shrink-0 border-l border-[var(--border-subtle)] px-5 py-8"
+          <aside className="w-full md:w-[240px] lg:w-[280px] shrink-0 border-l border-[var(--border-subtle)] px-5 py-8"
             style={{ background: 'rgba(10,10,10,0.4)' }}>
-            <h2 className="text-xs uppercase tracking-[0.25em] text-[var(--text-muted)] mb-5">Up Next</h2>
+            <h2 className="min-w-0 truncate px-2 text-xs uppercase tracking-[0.15em] text-[var(--text-muted)] mb-5">Up Next</h2>
             {upNext.length === 0 ? (
               <p className="text-sm text-[var(--text-muted)] italic">Nothing queued.</p>
             ) : (

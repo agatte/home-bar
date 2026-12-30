@@ -1,5 +1,8 @@
-import { useEffect, useState } from 'react';
-import type { PartyMenuRecipe, Order, PartyState } from '../types';
+import DrinkImage from '../components/DrinkImage';
+import { useState } from 'react';
+import type { PartyMenuRecipe, Order } from '../types';
+import { usePartyMode } from '../hooks/usePartyMode';
+import { useApi } from '../hooks/useApi';
 import api from '../lib/api';
 import { usePolling } from '../hooks/usePolling';
 import CocktailOfTheDay from '../components/CocktailOfTheDay';
@@ -7,32 +10,33 @@ import CocktailOfTheDay from '../components/CocktailOfTheDay';
 type Phase = 'browse' | 'order' | 'status';
 
 export default function GuestMenu() {
+  const party = usePartyMode();
+  if (party.loading || (party.error && !party.active)) {
+    return <main className="min-h-screen grid place-items-center bg-[#faf8f4] text-stone-800">
+      {party.error ? <button onClick={party.refetch}>Cannot reach the bar. Retry</button> : 'Checking the menu…'}
+    </main>;
+  }
+  return <Menu key={party.session?.id ?? 'closed'} partyState={party} />;
+}
+
+function Menu({ partyState }: { partyState: ReturnType<typeof usePartyMode> }) {
   const [phase, setPhase] = useState<Phase>('browse');
-  const [recipes, setRecipes] = useState<PartyMenuRecipe[]>([]);
-  const [partyState, setPartyState] = useState<PartyState | null>(null);
+  const [orderError, setOrderError] = useState('');
+  const { data, loading, error, refetch } = useApi<{ recipes: PartyMenuRecipe[] }>(
+    partyState.active ? '/api/party/menu' : ''
+  );
+  const recipes = data?.recipes ?? [];
   const [selectedRecipe, setSelectedRecipe] = useState<PartyMenuRecipe | null>(null);
-  const [guestName, setGuestName] = useState(() => localStorage.getItem('hb_guest_name') || '');
+  const [guestName, setGuestName] = useState(() => {
+    try { return localStorage.getItem('hb_guest_name') || ''; } catch { return ''; }
+  });
   const [notes, setNotes] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [lastOrderId, setLastOrderId] = useState<number | null>(null);
-  const [loading, setLoading] = useState(true);
-
-  // Load party menu
-  useEffect(() => {
-    Promise.all([
-      api.get<{ recipes: PartyMenuRecipe[] }>('/api/party/menu'),
-      api.get<PartyState>('/api/party'),
-    ]).then(([menuData, stateData]) => {
-      setRecipes(menuData.recipes);
-      setPartyState(stateData);
-    }).catch(() => {})
-      .finally(() => setLoading(false));
-  }, []);
-
   // Poll order status when in status phase
   const sessionId = partyState?.session?.id;
-  const { data: myOrders } = usePolling<{ orders: Order[] }>(
-    lastOrderId ? `/api/orders?guest_name=${encodeURIComponent(guestName)}&session_id=${sessionId}` : '',
+  const { data: myOrders, error: statusError } = usePolling<{ orders: Order[] }>(
+    lastOrderId ? `/api/orders?guest_name=${encodeURIComponent(guestName.trim())}&session_id=${sessionId}` : '',
     5000,
     phase === 'status',
   );
@@ -40,6 +44,7 @@ export default function GuestMenu() {
   const latestOrder = myOrders?.orders?.find(o => o.id === lastOrderId);
 
   const handleSelect = (recipe: PartyMenuRecipe) => {
+    setOrderError('');
     setSelectedRecipe(recipe);
     setPhase('order');
   };
@@ -47,17 +52,22 @@ export default function GuestMenu() {
   const handleOrder = async () => {
     if (!selectedRecipe || !guestName.trim()) return;
     setSubmitting(true);
-    localStorage.setItem('hb_guest_name', guestName.trim());
+    setOrderError('');
     try {
       const order = await api.post<Order>('/api/orders', {
+        session_id: sessionId,
         recipe_id: selectedRecipe.id,
         guest_name: guestName.trim(),
         notes: notes.trim() || null,
       });
+      try { localStorage.setItem('hb_guest_name', guestName.trim()); } catch { /* optional */ }
       setLastOrderId(order.id);
       setNotes('');
       setPhase('status');
-    } catch { /* */ }
+    } catch (err) {
+      setOrderError(err instanceof Error ? err.message : 'Unable to place order');
+      partyState.refetch();
+    }
     setSubmitting(false);
   };
 
@@ -69,7 +79,7 @@ export default function GuestMenu() {
   const partyName = partyState?.session?.name || 'Tonight\'s Menu';
   const venmoUsername = partyState?.venmo_username;
   const isActive = partyState?.active;
-  const lastCall = (partyState as any)?.last_call;
+  const lastCall = partyState.last_call;
 
   if (loading) {
     return (
@@ -103,6 +113,8 @@ export default function GuestMenu() {
 
       <div className="max-w-lg mx-auto px-5 py-6">
 
+        {(partyState.error || statusError) && <p role="alert">Connection lost. Retrying…</p>}
+        {error && <button onClick={refetch}>Menu unavailable. Retry</button>}
         {/* LAST CALL BANNER */}
         {lastCall && (
           <div className="mb-6 p-4 rounded-2xl text-center" style={{ background: '#fef3cd', border: '1px solid #f0d060', color: '#856404' }}>
@@ -119,6 +131,7 @@ export default function GuestMenu() {
             {/* Featured cocktail — only selectable if on the party menu */}
             <div className="mb-6">
               <CocktailOfTheDay
+                menu={recipes}
                 variant="light"
                 linkable={false}
                 onSelect={(recipe) => {
@@ -129,7 +142,7 @@ export default function GuestMenu() {
             </div>
 
             <p className="text-center mb-6" style={{ color: '#6b6560', fontSize: '16px' }}>
-              Tap a drink to order
+              {recipes.length ? 'Tap a drink to order' : 'No drinks on the menu yet'}
             </p>
             <div className="space-y-4">
               {recipes.map((recipe) => (
@@ -139,23 +152,17 @@ export default function GuestMenu() {
                   className="w-full flex items-center gap-5 p-5 rounded-2xl border text-left transition-all duration-200 cursor-pointer active:scale-[0.98]"
                   style={{ background: '#ffffff', borderColor: '#e8e4de' }}
                 >
-                  {recipe.image_url ? (
-                    <img src={recipe.image_url} alt={recipe.name}
-                      className="w-20 h-20 rounded-xl object-cover shrink-0" />
-                  ) : (
-                    <div className="w-20 h-20 rounded-xl shrink-0"
-                      style={{ background: recipe.color_hex ? `${recipe.color_hex}20` : '#f0ece6' }} />
-                  )}
+                  <DrinkImage drink={recipe} className="w-20 h-20 rounded-xl object-cover shrink-0" />
                   <div className="min-w-0 flex-1">
                     <h3 className="text-xl font-medium" style={{ fontFamily: "'Playfair Display', Georgia, serif", color: '#1a1a1a' }}>
                       {recipe.name}
                     </h3>
-                    <div className="flex items-center gap-2 mt-2">
+                    <div className="flex flex-wrap items-center gap-2 mt-2">
                       <span className="text-sm px-2.5 py-0.5 rounded-full capitalize" style={{ background: '#f0ece6', color: '#6b6560' }}>
                         {recipe.category}
                       </span>
                       {recipe.glass_type && (
-                        <span className="text-sm" style={{ color: '#a09890' }}>{recipe.glass_type}</span>
+                        <span className="text-sm" style={{ color: '#6b6560' }}>{recipe.glass_type}</span>
                       )}
                     </div>
                   </div>
@@ -195,7 +202,7 @@ export default function GuestMenu() {
                 <label className="block text-base font-medium mb-2" style={{ color: '#3a3530' }}>Your name</label>
                 <input
                   type="text"
-                  value={guestName}
+                  aria-label="Your name" maxLength={80} value={guestName}
                   onChange={(e) => setGuestName(e.target.value)}
                   placeholder="Enter your name"
                   className="w-full px-5 py-4 rounded-xl border text-lg focus:outline-none"
@@ -204,20 +211,21 @@ export default function GuestMenu() {
                 />
               </div>
               <div>
-                <label className="block text-base font-medium mb-2" style={{ color: '#3a3530' }}>Special requests <span style={{ color: '#a09890' }}>(optional)</span></label>
+                <label className="block text-base font-medium mb-2" style={{ color: '#3a3530' }}>Special requests <span style={{ color: '#6b6560' }}>(optional)</span></label>
                 <input
                   type="text"
-                  value={notes}
+                  aria-label="Special requests" value={notes}
                   onChange={(e) => setNotes(e.target.value)}
                   placeholder="Less sweet, no ice, etc."
                   className="w-full px-5 py-4 rounded-xl border text-lg focus:outline-none"
                   style={{ background: '#fff', borderColor: '#e8e4de', color: '#1a1a1a', fontSize: '18px' }}
                 />
               </div>
+              {orderError && <p role="alert" className="text-red-800">{orderError}</p>}
               <button
                 onClick={handleOrder}
-                disabled={submitting || !guestName.trim()}
-                className="w-full py-4 rounded-xl text-white font-semibold text-lg disabled:opacity-50 cursor-pointer transition-all active:scale-[0.98]"
+                disabled={submitting || !!partyState.error || !guestName.trim()}
+                className="w-full py-4 rounded-xl text-black font-semibold text-lg disabled:opacity-50 cursor-pointer transition-all active:scale-[0.98]"
                 style={{ background: '#d4af37' }}
               >
                 {submitting ? 'Ordering...' : 'Place Order'}
@@ -286,7 +294,7 @@ export default function GuestMenu() {
         {/* TIP JAR */}
         {venmoUsername && (
           <div className="mt-10 pt-8 border-t text-center" style={{ borderColor: '#e8e4de' }}>
-            <p className="text-sm mb-3" style={{ color: '#a09890' }}>Enjoying the drinks?</p>
+            <p className="text-sm mb-3" style={{ color: '#6b6560' }}>Enjoying the drinks?</p>
             <a
               href={`https://venmo.com/${venmoUsername}`}
               target="_blank"

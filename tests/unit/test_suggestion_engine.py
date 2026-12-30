@@ -1,5 +1,4 @@
 """Tests for suggestion engine — inventory matching, suggestions, shopping list."""
-import pytest
 
 from backend.models import Bottle, Ingredient, Recipe, RecipeIngredient
 from backend.services import preferences_service, suggestion_engine
@@ -57,7 +56,7 @@ class TestBuildInventoryIngredientSet:
 
     async def test_short_names_no_false_match(self, db_session, ingredient_tree):
         """Names shorter than 4 chars should not false-match."""
-        from backend.models import Ingredient, Bottle
+        from backend.models import Bottle, Ingredient
 
         gin = Ingredient(name="Gin", category="spirit", parent_id=ingredient_tree["spirits"].id)
         db_session.add(gin)
@@ -373,7 +372,8 @@ class TestRarityAwareMatching:
         # Use Daiquiri from sample_recipes — needs Light Rum (1 use), Lime Juice (1 use), Simple Syrup
         # User has Bourbon + Lemon Juice — none of these match.
         # With rare_threshold=2, all three are rare → makeable. With rare_threshold=0, all are missing.
-        from backend.models import Recipe as R, RecipeIngredient as RI
+        from backend.models import Recipe as R
+        from backend.models import RecipeIngredient as RI
         recipe = R(name="Threshold Test", slug="threshold-test",
                    category="classic", instructions="Mix.")
         db_session.add(recipe)

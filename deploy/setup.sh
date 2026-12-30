@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Home Bar — First-time Linux setup
-# Usage: cd /home/anthony/home-bar && bash deploy/setup.sh
+# Usage: cd ~/home-bar && bash deploy/setup.sh
 set -euo pipefail
 
 PROJECT_DIR="$(cd "$(dirname "$0")/.." && pwd)"
@@ -27,7 +27,7 @@ echo ""
 echo "--- Building frontend ---"
 cd "$PROJECT_DIR/frontend"
 npm install --silent
-npm run build
+npm run build -- --emptyOutDir=false
 echo "Frontend built"
 
 # --- Environment file ---
@@ -82,5 +82,5 @@ echo ""
 echo "=== Setup complete ==="
 echo "Service:    systemctl status home-bar"
 echo "Logs:       journalctl -u home-bar -f"
-echo "App:        http://192.168.1.210:8001"
-echo "Guest menu: http://192.168.1.210:8001/menu"
+echo "Open port 8001 on the server's LAN address. Guest path is /menu."
+echo "Set LOCAL_IP in the private .env for links shared from a loopback browser."

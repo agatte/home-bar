@@ -1,5 +1,4 @@
 """API tests for bottle endpoints."""
-import pytest
 
 
 class TestBottlesCRUD:

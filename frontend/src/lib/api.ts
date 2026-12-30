@@ -11,7 +11,10 @@ async function request<T>(method: string, path: string, body?: unknown): Promise
   const res = await fetch(`${BASE}${path}`, opts);
   if (!res.ok) {
     const err = await res.json().catch(() => ({ detail: res.statusText }));
-    throw new Error(err.detail || res.statusText);
+    const detail = Array.isArray(err.detail)
+      ? err.detail.map((item: { msg: string }) => item.msg).join('. ')
+      : err.detail;
+    throw new Error(detail || res.statusText);
   }
   return res.json();
 }

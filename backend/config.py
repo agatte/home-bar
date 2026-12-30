@@ -2,6 +2,7 @@
 from pathlib import Path
 from typing import Optional
 
+from pydantic import SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 # Project structure constants
@@ -30,6 +31,7 @@ class Settings(BaseSettings):
 
     # Home Hub integration (Phase 3)
     HOME_HUB_URL: Optional[str] = None
+    HOME_HUB_API_KEY: SecretStr | None = None
 
 
 settings = Settings()

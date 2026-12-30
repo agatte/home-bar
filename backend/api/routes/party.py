@@ -2,11 +2,12 @@
 import asyncio
 
 from fastapi import APIRouter, Depends, HTTPException
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from backend.api.schemas.party import PartyActivate, VenmoUpdate
 from backend.database import get_session
-from backend.models import AppSetting
+from backend.models import AppSetting, Recipe
 from backend.services import home_hub_service, party_service
 
 router = APIRouter(prefix="/api/party", tags=["party"])
@@ -20,19 +21,24 @@ async def get_party_state(session: AsyncSession = Depends(get_session)) -> dict:
 
 @router.post("/activate")
 async def activate_party(
-    body: PartyActivate,
+    body: PartyActivate | None = None,
     session: AsyncSession = Depends(get_session),
 ) -> dict:
     """Enter party mode and create a new session."""
-    return await party_service.activate(
-        session, name=body.name, menu_recipe_ids=body.menu_recipe_ids
-    )
+    async with party_service.lifecycle_lock:
+        return await party_service.activate(
+            session,
+            name=body.name if body else None,
+            menu_recipe_ids=body.menu_recipe_ids if body else None,
+            from_home_hub=body is None,
+        )
 
 
 @router.post("/deactivate")
 async def deactivate_party(session: AsyncSession = Depends(get_session)) -> dict:
     """Exit party mode, close session, compute stats."""
-    return await party_service.deactivate(session)
+    async with party_service.lifecycle_lock:
+        return await party_service.deactivate(session)
 
 
 @router.get("/history")
@@ -55,6 +61,13 @@ async def get_live_stats(session: AsyncSession = Depends(get_session)) -> dict:
     return stats
 
 
+@router.get("/options")
+async def menu_options(session: AsyncSession = Depends(get_session)) -> dict:
+    """Lightweight full catalogue for the host's menu picker."""
+    rows = await session.execute(select(Recipe.id, Recipe.name, Recipe.category).order_by(Recipe.name))
+    return {"recipes": [dict(row._mapping) for row in rows]}
+
+
 @router.get("/menu")
 async def get_party_menu(session: AsyncSession = Depends(get_session)) -> dict:
     """Get recipes available on the current party menu."""
@@ -68,7 +81,6 @@ async def update_venmo(
     session: AsyncSession = Depends(get_session),
 ) -> dict:
     """Update Venmo username for tip jar."""
-    from sqlalchemy import select
     result = await session.execute(
         select(AppSetting).where(AppSetting.key == "venmo_username")
     )
@@ -87,42 +99,25 @@ async def update_venmo(
 @router.post("/last-call")
 async def last_call(session: AsyncSession = Depends(get_session)) -> dict:
     """Trigger Last Call — gradually dims lights and lowers music over 15 minutes."""
-    current = await party_service.get_current(session)
-    if not current or not current.get("active"):
-        raise HTTPException(status_code=400, detail="No active party")
-
-    # Set the last_call flag so the guest menu shows the banner
-    from sqlalchemy import select
-    result = await session.execute(
-        select(AppSetting).where(AppSetting.key == "last_call")
-    )
-    existing = result.scalars().first()
-    if existing:
-        existing.value = {"active": True}
-    else:
-        session.add(AppSetting(key="last_call", value={"active": True}))
-    await session.commit()
-
-    # Start the fade as a background task
-    asyncio.create_task(_last_call_sequence(session))
-
-    return {"status": "ok", "message": "Last call started — 15 minute fade"}
+    async with party_service.lifecycle_lock:
+        current = await party_service.get_current(session)
+        if not current["active"]:
+            raise HTTPException(status_code=400, detail="No active party")
+        session_id = current["session"]["id"]
+        if session_id not in party_service.last_calls:
+            await party_service.set_last_call(session, True)
+            party_service.last_calls[session_id] = asyncio.create_task(_last_call_sequence(session_id))
+        return {"status": "ok", "message": "Last call in progress"}
 
 
-async def _last_call_sequence(session: AsyncSession) -> None:
-    """Background task: fade lights/music over 15 min, then deactivate party."""
-    await home_hub_service.run_last_call(duration_minutes=15)
-
-    # Clear last_call flag and deactivate party
+async def _last_call_sequence(session_id: int) -> None:
+    """Never close a later party, or reuse the request's DB connection."""
     from backend.database import async_session
-    async with async_session() as s:
-        await party_service.deactivate(s)
-        # Clear last_call flag
-        from sqlalchemy import select
-        result = await s.execute(
-            select(AppSetting).where(AppSetting.key == "last_call")
-        )
-        existing = result.scalars().first()
-        if existing:
-            existing.value = {"active": False}
-            await s.commit()
+    try:
+        await home_hub_service.run_last_call(duration_minutes=15)
+        async with party_service.lifecycle_lock, async_session() as session:
+            current = await party_service.get_current(session)
+            if current["active"] and current["session"]["id"] == session_id and current["last_call"]:
+                await party_service.deactivate(session)
+    finally:
+        party_service.last_calls.pop(session_id, None)

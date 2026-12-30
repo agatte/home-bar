@@ -1,6 +1,6 @@
 # Future Development Ideas
 
-Brainstormed feature ideas for the Home Bar application, organized by scope.
+These are proposals. The [execution map](EXECUTION_MAP.md) tracks priorities, including event planning with HomeHub.
 
 ---
 
@@ -54,4 +54,4 @@ Swipe-right on the main action button to advance; swipe-left on an Up Next card 
 
 ---
 
-*Last updated: April 2026*
+*The original brainstorm dates from April 2026. See the [journal](DEVELOPMENT_JOURNAL.md) for subsequent work.*

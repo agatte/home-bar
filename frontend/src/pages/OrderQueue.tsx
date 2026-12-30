@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import type { Order } from '../types';
 import { usePolling } from '../hooks/usePolling';
 import api from '../lib/api';
@@ -12,14 +13,23 @@ function timeAgo(isoString: string | null): string {
 }
 
 type Column = { key: string; label: string; orders: Order[]; color: string; actions: (order: Order) => ActionBtn[] };
-type ActionBtn = { label: string; onClick: () => void; style: string };
+type ActionBtn = { label: string; onClick: () => Promise<void>; style: string };
 
 export default function OrderQueue() {
   // Single data source — all active orders in one poll
-  const { data: allData, refetch } = usePolling<{ orders: Order[] }>(
-    '/api/orders', 5000
+  const { data: allData, refetch, loading, error } = usePolling<{ orders: Order[] }>(
+    '/api/orders/queue', 5000
   );
 
+  const [failure, setFailure] = useState('');
+  const [busy, setBusy] = useState(false);
+  const run = async (action: ActionBtn) => {
+    setBusy(true);
+    setFailure('');
+    try { await action.onClick(); }
+    catch { setFailure('Order could not be updated. Check the queue and retry.'); refetch(); }
+    finally { setBusy(false); }
+  };
   const allOrders = allData?.orders || [];
   const pending = allOrders.filter(o => o.status === 'pending');
   const making = allOrders.filter(o => o.status === 'making');
@@ -80,7 +90,9 @@ export default function OrderQueue() {
         </div>
       </div>
 
-      {totalActive === 0 && (
+      {loading && <p>Loading orders…</p>}
+      {(error || failure) && <p role="alert" className="mb-4 text-red-300">{error || failure}</p>}
+      {!loading && !error && totalActive === 0 && (
         <div className="text-center py-20">
           <h2 className="text-2xl text-[var(--text-muted)] mb-2" style={{ fontFamily: "'Playfair Display', serif" }}>
             No orders yet
@@ -134,7 +146,7 @@ export default function OrderQueue() {
                     {col.actions(order).map((action) => (
                       <button
                         key={action.label}
-                        onClick={action.onClick}
+                        disabled={busy || !!error} onClick={() => run(action)}
                         className={`flex-1 py-2 rounded-lg text-xs font-medium cursor-pointer transition-all duration-200 ${action.style}`}
                       >
                         {action.label}

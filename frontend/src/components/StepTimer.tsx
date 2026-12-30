@@ -5,7 +5,6 @@ interface StepTimerProps {
   label: string;
   accentColor: string;
   onComplete: () => void;
-  resetKey: string | number;
 }
 
 type Phase = 'idle' | 'running' | 'paused' | 'done';
@@ -48,7 +47,6 @@ export default function StepTimer({
   label,
   accentColor,
   onComplete,
-  resetKey,
 }: StepTimerProps) {
   const [phase, setPhase] = useState<Phase>('idle');
   const [elapsed, setElapsed] = useState(0);
@@ -57,14 +55,6 @@ export default function StepTimer({
   const baselineRef = useRef<number>(0);
   const longPressTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const longPressedRef = useRef(false);
-
-  // Reset when parent signals a new context (e.g., different order)
-  useEffect(() => {
-    if (tickRef.current) { clearInterval(tickRef.current); tickRef.current = null; }
-    setPhase('idle');
-    setElapsed(0);
-    baselineRef.current = 0;
-  }, [resetKey]);
 
   useEffect(() => {
     return () => {
@@ -117,8 +107,7 @@ export default function StepTimer({
     if (longPressedRef.current) return;
     if (phase === 'idle' || phase === 'done') {
       reset();
-      // next tick — start with elapsed=0
-      setTimeout(start, 0);
+      start();
     } else if (phase === 'running') {
       pause();
     } else if (phase === 'paused') {
@@ -153,12 +142,11 @@ export default function StepTimer({
     <button
       type="button"
       aria-label={`${label} timer`}
-      onMouseDown={handlePressStart}
-      onMouseUp={handlePressEnd}
-      onMouseLeave={handlePressCancel}
-      onTouchStart={handlePressStart}
-      onTouchEnd={handlePressEnd}
-      onTouchCancel={handlePressCancel}
+      onPointerDown={handlePressStart}
+      onPointerUp={handlePressEnd}
+      onPointerLeave={handlePressCancel}
+      onPointerCancel={handlePressCancel}
+      onClick={e => { if (e.detail === 0) { handlePressCancel(); handlePressEnd(); } }}
       onContextMenu={(e) => e.preventDefault()}
       className="inline-flex items-center gap-2.5 px-3.5 h-11 rounded-full border cursor-pointer transition-all active:scale-[0.98] select-none"
       style={{

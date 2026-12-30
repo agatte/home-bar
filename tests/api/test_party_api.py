@@ -1,8 +1,6 @@
 """API tests for party mode endpoints."""
 from unittest.mock import AsyncMock, patch
 
-import pytest
-
 
 class TestPartyAPI:
 

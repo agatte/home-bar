@@ -41,8 +41,8 @@ export function convertToOz(
 export function parseSteps(instructions: string, ingredients: RecipeIngredient[]): string[] {
   if (!instructions) return [];
 
-  const numbered = instructions.split(/(?:^|\.\s+)(?=\d+[\.\)]\s|Step\s+\d)/i).filter(Boolean);
-  if (numbered.length > 1) return numbered.map(s => s.replace(/^\d+[\.\)]\s*/, '').trim()).filter(Boolean);
+  const numbered = instructions.split(/(?:^|\.\s+)(?=\d+[.)]\s|Step\s+\d)/i).filter(Boolean);
+  if (numbered.length > 1) return numbered.map(s => s.replace(/^\d+[.)]\s*/, '').trim()).filter(Boolean);
 
   const sentences = instructions.split(/\.\s+/).filter(s => s.trim().length > 5);
   if (sentences.length > 1) return sentences.map(s => s.trim().replace(/\.$/, '') + '.');

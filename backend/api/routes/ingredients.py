@@ -44,7 +44,7 @@ async def list_ingredients(
 @router.get("/tree")
 async def get_tree(
     only_in_recipes: bool = Query(
-        False, description="Limit tree to ingredients referenced by at least one recipe"
+        False, description="Show recipe ingredients and active stock with their ancestors"
     ),
     session: AsyncSession = Depends(get_session),
 ) -> dict:

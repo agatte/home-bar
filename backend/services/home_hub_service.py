@@ -2,7 +2,6 @@
 import asyncio
 import colorsys
 import logging
-from typing import Optional
 
 import httpx
 
@@ -29,33 +28,24 @@ def hex_to_hue_state(hex_color: str, brightness: int = 180) -> dict:
 
 
 async def _post(path: str, json: dict | None = None) -> bool:
-    """Fire-and-forget POST to Home Hub. Returns True on success."""
+    """Call the configured HomeHub only. Never forward service credentials."""
     url = settings.HOME_HUB_URL
-    if not url:
+    if not url or not settings.HOME_HUB_API_KEY:
         return False
+    headers = {"X-API-Key": settings.HOME_HUB_API_KEY.get_secret_value()}
     try:
-        async with httpx.AsyncClient(timeout=5.0) as client:
-            resp = await client.post(f"{url}{path}", json=json)
+        async with httpx.AsyncClient(timeout=5, trust_env=False, follow_redirects=False) as client:
+            resp = await client.post(f"{url.rstrip('/')}{path}", json=json, headers=headers)
             resp.raise_for_status()
-            return True
-    except Exception as e:
-        logger.warning("Home Hub POST %s failed: %s", path, e)
-        return False
-
-
-async def _put(path: str, json: dict | None = None) -> bool:
-    """Fire-and-forget PUT to Home Hub."""
-    url = settings.HOME_HUB_URL
-    if not url:
-        return False
-    try:
-        async with httpx.AsyncClient(timeout=5.0) as client:
-            resp = await client.put(f"{url}{path}", json=json)
-            resp.raise_for_status()
-            return True
-    except Exception as e:
-        logger.warning("Home Hub PUT %s failed: %s", path, e)
-        return False
+            body = resp.json()
+            if isinstance(body, dict) and body.get("status") in ("ok", "success"):
+                return True
+            logger.warning("HomeHub did not confirm %s", path)
+    except httpx.HTTPStatusError as exc:
+        logger.warning("HomeHub %s returned %s", path, exc.response.status_code)
+    except (httpx.RequestError, ValueError) as exc:
+        logger.warning("HomeHub %s failed (%s)", path, type(exc).__name__)
+    return False
 
 
 async def set_cocktail_lights(hex_color: str, brightness: int = 180) -> bool:
@@ -73,8 +63,8 @@ async def play_playlist(title: str, volume: int = 35) -> bool:
         return False
     logger.info("Playing playlist: %s at volume %d", title, volume)
     played = await _post(f"/api/sonos/favorites/{title}/play")
-    if volume:
-        await _post("/api/sonos/volume", {"volume": volume})
+    if played and volume:
+        return await set_volume(volume)
     return played
 
 
@@ -107,8 +97,8 @@ async def run_last_call(duration_minutes: int = 15) -> None:
 
     Runs as a background task — called via asyncio.create_task().
     """
-    if not settings.HOME_HUB_URL:
-        logger.warning("Last call skipped — HOME_HUB_URL not configured")
+    if not settings.HOME_HUB_URL or not settings.HOME_HUB_API_KEY:
+        await asyncio.sleep(duration_minutes * 60)
         return
 
     steps = 15
@@ -118,6 +108,8 @@ async def run_last_call(duration_minutes: int = 15) -> None:
 
     logger.info("Last call started — %d minute fade", duration_minutes)
 
+    loop = asyncio.get_running_loop()
+    start = loop.time()
     for step in range(steps):
         progress = (step + 1) / steps
 
@@ -134,7 +126,7 @@ async def run_last_call(duration_minutes: int = 15) -> None:
         new_vol = int(start_volume * (1 - progress))
         await set_volume(max(0, new_vol))
 
-        await asyncio.sleep(step_duration)
+        await asyncio.sleep(max(0, start + (step + 1) * step_duration - loop.time()))
 
     # Final: lights very dim and warm
     await _post("/api/lights/all", {

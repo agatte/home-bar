@@ -3,7 +3,7 @@ from unittest.mock import AsyncMock, patch
 
 import pytest
 
-from backend.models import Bottle, Order, Recipe, RecipeIngredient
+from backend.models import Recipe, RecipeIngredient
 from backend.services import order_service
 
 
@@ -243,7 +243,7 @@ class TestGetQueue:
         r2 = await order_service.create_order(db_session, recipe_with_bottle.id, "Bob")
         await order_service.update_status(db_session, r2["id"], "making")
         queue = await order_service.get_queue(db_session)
-        assert len(queue) == 2
+        assert {o["id"] for o in queue} == {r1["id"], r2["id"]}
         statuses = {o["status"] for o in queue}
         assert statuses == {"pending", "making"}
 

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Home Bar — Re-deploy after pulling updates
-# Usage: cd /home/anthony/home-bar && git pull && bash deploy/deploy.sh
+# Usage: cd ~/home-bar && git pull --ff-only && bash deploy/deploy.sh
 set -euo pipefail
 
 PROJECT_DIR="$(cd "$(dirname "$0")/.." && pwd)"
@@ -16,12 +16,12 @@ echo "Done"
 echo ""
 echo "--- Rebuilding frontend ---"
 cd "$PROJECT_DIR/frontend"
-npm install --silent
-npm run build
+npm install --no-audit --no-fund --silent
+npm run build -- --emptyOutDir=false
 echo "Done"
 
 # --- Restart service ---
-# daemon-reload picks up any changes to deploy/home-bar.service.
+# Reload installed units. Changes to the template require a separate install.
 # Both commands are in /etc/sudoers.d/home-bar so no password prompt.
 echo ""
 echo "--- Restarting service ---"

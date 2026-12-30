@@ -1,4 +1,5 @@
-import { useState, useEffect, useRef } from 'react';
+import DrinkImage from '../components/DrinkImage';
+import { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import type { Recipe, SpiritFamily } from '../types';
 import { useApi } from '../hooks/useApi';
@@ -25,9 +26,8 @@ export default function Recipes() {
   const [showFilters, setShowFilters] = useState(false);
 
   // Pagination state
-  const [offset, setOffset] = useState(0);
-  const [allRecipes, setAllRecipes] = useState<Recipe[]>([]);
-  const [total, setTotal] = useState(0);
+  const [page, setPage] = useState({ key: '', offset: 0 });
+  const [result, setResult] = useState({ key: '', recipes: [] as Recipe[], total: 0, offset: -1, error: '' });
 
   // Fetch filter options
   const { data: spiritData } = useApi<{ spirit_families: SpiritFamily[] }>(
@@ -46,37 +46,31 @@ export default function Recipes() {
   if (spirit) params.set('spirit', spirit);
   if (glassType) params.set('glass_type', glassType);
   if (sortBy !== 'name') params.set('sort_by', sortBy);
-  params.set('limit', String(PAGE_SIZE));
-  params.set('offset', String(offset));
+  const key = params.toString();
+  if (page.key !== key) setPage({ key, offset: 0 });
+  const offset = page.key === key ? page.offset : 0;
+  const allRecipes = result.key === key ? result.recipes : [];
+  const total = result.key === key ? result.total : 0;
+  const loading = result.key !== key || result.offset !== offset;
+  const error = !loading && result.error;
 
-  const queryString = params.toString();
-  const { data, loading, error, refetch } = useApi<{ recipes: Recipe[]; total: number }>(
-    `/api/recipes/?${queryString}`
-  );
-
-  // Track the filter signature to detect filter changes vs. pagination
-  const filterKey = `${search}|${category}|${favOnly}|${makeable}|${spirit}|${glassType}|${sortBy}`;
-  const prevFilterKey = useRef(filterKey);
-
-  // Reset pagination when filters change
   useEffect(() => {
-    if (prevFilterKey.current !== filterKey) {
-      prevFilterKey.current = filterKey;
-      setOffset(0);
-      setAllRecipes([]);
-    }
-  }, [filterKey]);
-
-  // Accumulate or replace recipes when data arrives
-  useEffect(() => {
-    if (!data) return;
-    setTotal(data.total);
-    if (offset === 0) {
-      setAllRecipes(data.recipes);
-    } else {
-      setAllRecipes((prev) => [...prev, ...data.recipes]);
-    }
-  }, [data]); // eslint-disable-line react-hooks/exhaustive-deps
+    let current = true;
+    const path = `/api/recipes/?${key}&limit=${PAGE_SIZE}&offset=${offset}`;
+    api.get<{ recipes: Recipe[]; total: number }>(path).then(data => {
+      if (!current) return;
+      setResult(prev => ({
+        key, offset, total: data.total, error: '',
+        recipes: [...(prev.key === key ? prev.recipes.slice(0, offset) : []), ...data.recipes],
+      }));
+    }).catch(err => {
+      if (current) setResult(prev => ({
+        key, offset, error: err.message, recipes: prev.key === key ? prev.recipes : [],
+        total: prev.key === key ? prev.total : 0,
+      }));
+    });
+    return () => { current = false; };
+  }, [key, offset, page]);
 
   const spiritFamilies = spiritData?.spirit_families || [];
   const glassTypes = glassData?.glass_types || [];
@@ -88,8 +82,17 @@ export default function Recipes() {
   const toggleFavorite = async (e: React.MouseEvent, id: number) => {
     e.preventDefault();
     e.stopPropagation();
-    await api.post(`/api/recipes/${id}/favorite`);
-    refetch();
+    try {
+      const updated = await api.post<{ is_favorite: boolean }>(`/api/recipes/${id}/favorite`);
+      if (favOnly) {
+        setPage({ key, offset: 0 });
+      } else {
+        setResult(prev => ({ ...prev, recipes: prev.recipes.map(r =>
+          r.id === id ? { ...r, is_favorite: updated.is_favorite } : r) }));
+      }
+    } catch {
+      setResult(prev => ({ ...prev, error: 'Could not save favorite. Please try again.' }));
+    }
   };
 
   return (
@@ -102,16 +105,16 @@ export default function Recipes() {
 
       {/* Row 1: Search + main filters */}
       <div className="flex flex-wrap items-center gap-3 mb-3">
-        <div className="relative flex-1 max-w-sm">
+        <div className="relative w-full sm:flex-1 sm:min-w-48 max-w-sm">
           <input
             type="text"
-            placeholder="Search cocktails..."
+            aria-label="Search cocktails" placeholder="Search cocktails..."
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             className="w-full bg-[var(--bg-surface)] border border-[var(--border)] rounded-full px-5 py-2.5 text-sm text-[var(--text-primary)] placeholder-[var(--text-muted)] focus:border-[var(--gold-border)] focus:outline-none transition-colors"
           />
         </div>
-        <div className="flex gap-1.5">
+        <div className="flex flex-wrap gap-1.5">
           {CATEGORIES.map((cat) => (
             <button
               key={cat}
@@ -244,7 +247,7 @@ export default function Recipes() {
       )}
       {error && <p className="text-red-400 text-center py-20">{error}</p>}
 
-      {!loading && allRecipes.length === 0 && (
+      {!loading && !error && allRecipes.length === 0 && (
         <div className="text-center py-24">
           <h2 className="text-2xl text-[var(--text-muted)] mb-3">No cocktails found</h2>
           <p className="text-sm text-[var(--text-muted)]">
@@ -265,25 +268,16 @@ export default function Recipes() {
             style={{ aspectRatio: '3/4' }}
           >
             {/* Full-bleed image */}
-            {recipe.image_url ? (
-              <img
-                src={recipe.image_url}
-                alt={recipe.name}
-                className="absolute inset-0 w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
-                loading="lazy"
-              />
-            ) : (
-              <div className="absolute inset-0 bg-[var(--bg-elevated)]" />
-            )}
-
+            <DrinkImage drink={recipe} className="absolute inset-0 w-full h-full object-cover transition-transform duration-500 group-hover:scale-105" />
             {/* Gradient overlay */}
             <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/30 to-transparent" />
 
             {/* Favorite star */}
             <button
+              aria-label={`Favorite ${recipe.name}`} aria-pressed={recipe.is_favorite}
               onClick={(e) => toggleFavorite(e, recipe.id)}
-              className={`absolute top-4 right-4 z-10 text-xl transition-all duration-200 cursor-pointer ${
-                recipe.is_favorite ? 'text-[var(--gold)] drop-shadow-lg' : 'text-white/40 hover:text-white/70'
+              className={`absolute top-3 right-3 z-10 size-11 bg-black/65 rounded-full text-xl transition-all duration-200 cursor-pointer ${
+                recipe.is_favorite ? 'text-[var(--gold)] drop-shadow-lg' : 'text-white/85 hover:text-white/70'
               }`}
             >
               {recipe.is_favorite ? '\u2605' : '\u2606'}
@@ -300,9 +294,9 @@ export default function Recipes() {
                   {recipe.category}
                 </span>
                 {recipe.glass_type && (
-                  <span className="text-xs text-white/40">{recipe.glass_type}</span>
+                  <span className="text-xs text-white/85">{recipe.glass_type}</span>
                 )}
-                <span className="text-xs text-white/30 ml-auto">
+                <span className="text-xs text-white/85 ml-auto">
                   {recipe.ingredient_count} ingredients
                 </span>
               </div>
@@ -315,7 +309,7 @@ export default function Recipes() {
       {allRecipes.length < total && (
         <div className="flex justify-center mt-10">
           <button
-            onClick={() => setOffset((prev) => prev + PAGE_SIZE)}
+            onClick={() => setPage({ key, offset: allRecipes.length })}
             disabled={loading}
             className="px-8 py-3 border border-[var(--border)] text-[var(--text-muted)] hover:border-[var(--gold-border)] hover:text-[var(--gold)] rounded-full text-sm transition-all duration-200 cursor-pointer disabled:opacity-50"
           >

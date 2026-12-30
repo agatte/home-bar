@@ -14,10 +14,10 @@ export default function WhatCanIMake() {
   const [tab, setTab] = useState<Tab>('suggestions');
   const navigate = useNavigate();
 
-  const { data: sugData, loading: sugLoading } = useApi<{ suggestions: RecipeSuggestion[]; count: number }>(
+  const { data: sugData, loading: sugLoading, error: sugError } = useApi<{ suggestions: RecipeSuggestion[]; count: number }>(
     `/api/suggestions?max_missing=${maxMissing}`
   );
-  const { data: shopData, loading: shopLoading } = useApi<{ items: ShoppingListItem[]; count: number }>(
+  const { data: shopData, loading: shopLoading, error: shopError } = useApi<{ items: ShoppingListItem[]; count: number }>(
     '/api/suggestions/shopping-list'
   );
 
@@ -25,17 +25,18 @@ export default function WhatCanIMake() {
   const shopItems = shopData?.items || [];
   const exactCount = suggestions.filter((s) => s.truly_missing_count === 0).length;
 
+  const [message, setMessage] = useState('');
   const handleSurprise = async () => {
     try {
       const result = await api.get<RecipeSuggestion>('/api/suggestions/random');
       navigate(`/recipes/${result.recipe.slug}`);
-    } catch { /* empty */ }
+    } catch (err) { setMessage(err instanceof Error ? err.message : 'Please try again.'); }
   };
 
   return (
     <div>
       {/* Header */}
-      <div className="flex items-end justify-between mb-10">
+      <div className="flex flex-wrap items-center justify-between gap-4 mb-6">
         <div>
           <h1 className="text-4xl text-[var(--text-primary)] mb-2">Discover</h1>
           <p className="text-[var(--text-muted)]">
@@ -50,13 +51,14 @@ export default function WhatCanIMake() {
         </button>
       </div>
 
+      {message && <p role="status" className="mb-4 text-amber-200">{message}</p>}
       {/* Cocktail of the Day */}
       <div className="mb-10">
         <CocktailOfTheDay variant="dark" />
       </div>
 
       {/* Tabs */}
-      <div className="flex items-center gap-6 mb-8 border-b border-[var(--border-subtle)]">
+      <div className="flex flex-wrap items-center gap-3 sm:gap-6 mb-8 border-b border-[var(--border-subtle)]">
         {[
           { key: 'suggestions' as Tab, label: 'Suggestions' },
           { key: 'shopping' as Tab, label: 'Shopping List', count: shopItems.length },
@@ -80,10 +82,12 @@ export default function WhatCanIMake() {
         ))}
       </div>
 
+      {tab === 'suggestions' && sugError && <p role="alert">{sugError}</p>}
+      {tab === 'shopping' && shopError && <p role="alert">{shopError}</p>}
       {tab === 'suggestions' && (
         <>
           {/* Tolerance */}
-          <div className="flex gap-2 mb-8">
+          <div className="flex flex-wrap gap-2 mb-8">
             {[
               { value: 0, label: 'Ready to make' },
               { value: 1, label: 'Missing 1' },
@@ -105,7 +109,7 @@ export default function WhatCanIMake() {
 
           {sugLoading && <p className="text-[var(--text-muted)] text-center py-20">Analyzing your bar...</p>}
 
-          {!sugLoading && suggestions.length === 0 && (
+          {!sugError && !sugLoading && suggestions.length === 0 && (
             <div className="text-center py-24">
               <h2 className="text-2xl text-[var(--text-muted)] mb-3">No matches yet</h2>
               <p className="text-[var(--text-muted)] text-sm">Add bottles or try &quot;Missing 1&quot;</p>
@@ -120,7 +124,7 @@ export default function WhatCanIMake() {
         </>
       )}
 
-      {tab === 'shopping' && <ShoppingListPanel items={shopItems} loading={shopLoading} />}
+      {tab === 'shopping' && !shopError && <ShoppingListPanel items={shopItems} loading={shopLoading} />}
     </div>
   );
 }

@@ -4,13 +4,34 @@ import logging
 from collections import Counter
 from datetime import datetime, timezone
 from typing import Optional
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from backend.config import settings
 from backend.models import AppSetting, Order, PartySession, Recipe
 
 logger = logging.getLogger("home_bar.party")
+
+
+def _local_time(value: datetime) -> datetime:
+    # SQLite returns naive values for our UTC columns.
+    try:
+        zone = ZoneInfo(settings.TIMEZONE)
+    except ZoneInfoNotFoundError:
+        zone = timezone.utc
+    return value.replace(tzinfo=timezone.utc).astimezone(zone)
+
+
+# One process. Serialize callbacks with host and guest actions.
+lifecycle_lock = asyncio.Lock()
+last_calls: dict[int, asyncio.Task] = {}
+
+
+async def set_last_call(session: AsyncSession, active: bool) -> None:
+    await _set_setting(session, "last_call", {"active": active})
+    await session.commit()
 
 
 async def get_current(session: AsyncSession) -> Optional[dict]:
@@ -47,7 +68,7 @@ async def get_current(session: AsyncSession) -> Optional[dict]:
         "session": {
             "id": party.id,
             "name": party.name,
-            "started_at": party.started_at.isoformat(),
+            "started_at": _local_time(party.started_at).isoformat(),
             "menu_recipe_ids": party.menu_recipe_ids,
             "order_counts": order_counts,
         },
@@ -59,6 +80,8 @@ async def activate(
     session: AsyncSession,
     name: Optional[str] = None,
     menu_recipe_ids: Optional[list[int]] = None,
+    *,
+    from_home_hub: bool = False,
 ) -> dict:
     """Activate party mode and create a new session."""
     # Check if already active
@@ -67,7 +90,7 @@ async def activate(
         return current
 
     party = PartySession(
-        name=name or f"Party {datetime.now(timezone.utc).strftime('%b %d')}",
+        name=name or f"Party {_local_time(datetime.now(timezone.utc)).strftime('%b %d')}",
         menu_recipe_ids=menu_recipe_ids,
     )
     session.add(party)
@@ -84,10 +107,11 @@ async def activate(
     await session.commit()
     logger.info(f"Party mode activated: session {party.id} ({party.name})")
 
-    # Trigger Home Hub integration — play party playlist
-    from backend.services import home_hub_service
-    asyncio.create_task(home_hub_service.play_playlist("Cocktail Hour", volume=35))
-    asyncio.create_task(home_hub_service.trigger_mode("social"))
+    # HomeHub already selected the atmosphere on a Social mode callback.
+    if not from_home_hub:
+        from backend.services import home_hub_service
+        asyncio.create_task(home_hub_service.play_playlist("Cocktail Hour", volume=35))
+        asyncio.create_task(home_hub_service.trigger_mode("social"))
 
     return await get_current(session)
 
@@ -100,9 +124,6 @@ async def deactivate(session: AsyncSession) -> Optional[dict]:
 
     session_id = current["session"]["id"]
 
-    # Compute stats
-    stats = await compute_stats(session, session_id)
-
     # Close the session
     result = await session.execute(
         select(PartySession).where(PartySession.id == session_id)
@@ -110,22 +131,29 @@ async def deactivate(session: AsyncSession) -> Optional[dict]:
     party = result.scalars().first()
     if party:
         party.ended_at = datetime.now(timezone.utc)
-        party.stats = stats
 
-    # Cancel any pending/making orders
+    # A ready drink must not reappear in the next party.
     result = await session.execute(
         select(Order)
         .where(Order.session_id == session_id)
-        .where(Order.status.in_(["pending", "making"]))
+        .where(Order.status.in_(["pending", "making", "ready"]))
     )
     for order in result.scalars().all():
         order.status = "cancelled"
+
+    await session.flush()
+    stats = await compute_stats(session, session_id)
+    if party:
+        party.stats = stats
 
     # Update app_settings
     await _set_setting(session, "party_mode", {"active": False})
     await _set_setting(session, "last_call", {"active": False})
     await session.commit()
 
+    task = last_calls.pop(session_id, None)
+    if task and task is not asyncio.current_task():
+        task.cancel()
     logger.info(f"Party mode deactivated: session {session_id}")
     return {"active": False, "session": None, "stats": stats}
 
@@ -152,7 +180,7 @@ async def compute_stats(session: AsyncSession, session_id: int) -> dict:
         most_popular_name = r.scalar()
 
     # Peak hour
-    hour_counts = Counter(o.created_at.hour for o in delivered if o.created_at)
+    hour_counts = Counter(_local_time(o.created_at).hour for o in delivered if o.created_at)
     peak_hour = hour_counts.most_common(1)[0][0] if hour_counts else None
 
     return {
@@ -175,8 +203,8 @@ async def get_history(session: AsyncSession) -> list[dict]:
         {
             "id": s.id,
             "name": s.name,
-            "started_at": s.started_at.isoformat(),
-            "ended_at": s.ended_at.isoformat() if s.ended_at else None,
+            "started_at": _local_time(s.started_at).isoformat(),
+            "ended_at": _local_time(s.ended_at).isoformat() if s.ended_at else None,
             "stats": s.stats,
         }
         for s in sessions

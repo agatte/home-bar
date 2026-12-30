@@ -1,7 +1,6 @@
 """TheCocktailDB import pipeline — normalize, deduplicate, and import."""
 import logging
 import re
-import unicodedata
 from typing import Optional
 
 from sqlalchemy import func, select

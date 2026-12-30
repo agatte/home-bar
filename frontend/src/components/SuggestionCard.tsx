@@ -1,3 +1,4 @@
+import DrinkImage from './DrinkImage';
 import { Link } from 'react-router-dom';
 import type { RecipeSuggestion } from '../types';
 import IngredientStatusPill from './IngredientStatusPill';
@@ -19,12 +20,7 @@ export default function SuggestionCard({ suggestion }: SuggestionCardProps) {
       style={{ aspectRatio: '4/5' }}
     >
       {/* Image */}
-      {recipe.image_url ? (
-        <img src={recipe.image_url} alt={recipe.name}
-          className="absolute inset-0 w-full h-full object-cover transition-transform duration-500 group-hover:scale-105" loading="lazy" />
-      ) : (
-        <div className="absolute inset-0 bg-[var(--bg-elevated)]" />
-      )}
+      <DrinkImage drink={recipe} className="absolute inset-0 w-full h-full object-cover transition-transform duration-500 group-hover:scale-105" />
       <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/30 to-transparent" />
 
       {/* Match indicator */}

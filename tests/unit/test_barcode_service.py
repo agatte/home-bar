@@ -1,5 +1,4 @@
 """Tests for barcode service — volume parsing, product parsing, mocked lookups."""
-import pytest
 
 from backend.services.barcode_service import BarcodeService
 

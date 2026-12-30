@@ -1,14 +1,15 @@
 """Pydantic schemas for orders."""
-from typing import Literal, Optional
+from typing import Annotated, Literal, Optional
 
-from pydantic import BaseModel
+from pydantic import BaseModel, StringConstraints
 
 
 class OrderCreate(BaseModel):
     """Schema for a guest placing an order."""
 
     recipe_id: int
-    guest_name: str
+    session_id: int | None = None
+    guest_name: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=80)]
     notes: Optional[str] = None
 
 

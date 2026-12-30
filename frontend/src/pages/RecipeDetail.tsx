@@ -158,7 +158,7 @@ export default function RecipeDetail() {
           </div>
 
           {/* Servings */}
-          <div className="flex items-center gap-4 mt-6 pt-6 border-t border-[var(--border-subtle)]">
+          <div className="flex flex-wrap items-center gap-4 mt-6 pt-6 border-t border-[var(--border-subtle)]">
             <span className="text-xs uppercase tracking-widest text-[var(--text-muted)]">Servings</span>
             <div className="flex items-center gap-2">
               <button
@@ -234,10 +234,10 @@ export default function RecipeDetail() {
                         {avail?.status === 'missing' && (
                           <button
                             onClick={() => handleIgnoreIngredient(ri.ingredient_id)}
-                            className="text-[10px] text-[var(--text-muted)] hover:text-[var(--text-secondary)] underline underline-offset-2 mt-0.5 cursor-pointer"
+                            className="block text-xs text-[var(--text-muted)] hover:text-[var(--text-secondary)] underline underline-offset-2 py-1 cursor-pointer"
                             title="Treat as optional in all recipes"
                           >
-                            ignore for me
+                            Ignore for me
                           </button>
                         )}
                       </div>

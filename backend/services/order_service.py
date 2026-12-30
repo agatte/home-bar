@@ -6,7 +6,6 @@ from typing import Optional
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy.orm import selectinload
 
 from backend.models import Bottle, Ingredient, Order, Recipe, RecipeIngredient
 from backend.services import home_hub_service
@@ -54,7 +53,7 @@ async def create_order(
 
 
 async def update_status(
-    session: AsyncSession, order_id: int, new_status: str
+    session: AsyncSession, order_id: int, new_status: str, *, deduct_stock: bool = False
 ) -> Optional[dict]:
     """Update order status with state machine enforcement."""
     result = await session.execute(
@@ -83,6 +82,8 @@ async def update_status(
 
     if new_status == "delivered" and recipe:
         recipe.times_made = (recipe.times_made or 0) + 1
+        if deduct_stock:
+            await _deduct_stock(session, recipe.id)
 
     await session.commit()
     await session.refresh(order)
@@ -100,10 +101,10 @@ async def update_status(
 async def get_queue(
     session: AsyncSession, session_id: Optional[int] = None
 ) -> list[dict]:
-    """Get active orders (pending + making) sorted by created_at."""
+    """Get active orders (pending + making + ready) sorted by created_at."""
     query = (
         select(Order)
-        .where(Order.status.in_(["pending", "making"]))
+        .where(Order.status.in_(["pending", "making", "ready"]))
         .order_by(Order.created_at)
     )
     if session_id:
@@ -153,14 +154,7 @@ async def complete_order(
     session: AsyncSession, order_id: int, deduct_stock: bool = False
 ) -> Optional[dict]:
     """Mark order as delivered, optionally deduct inventory."""
-    result = await update_status(session, order_id, "delivered")
-    if not result:
-        return None
-
-    if deduct_stock:
-        await _deduct_stock(session, result["recipe_id"])
-
-    return result
+    return await update_status(session, order_id, "delivered", deduct_stock=deduct_stock)
 
 
 async def cancel_order(session: AsyncSession, order_id: int) -> Optional[dict]:
@@ -223,7 +217,6 @@ async def _deduct_stock(session: AsyncSession, recipe_id: int) -> None:
         if bottle:
             bottle.current_amount_pct = max(0, bottle.current_amount_pct - 3)
 
-    await session.commit()
 
 
 def _order_dict(order: Order, recipe_name: str) -> dict:
@@ -236,7 +229,7 @@ def _order_dict(order: Order, recipe_name: str) -> dict:
         "guest_name": order.guest_name,
         "status": order.status,
         "notes": order.notes,
-        "created_at": order.created_at.isoformat() if order.created_at else None,
-        "started_at": order.started_at.isoformat() if order.started_at else None,
-        "completed_at": order.completed_at.isoformat() if order.completed_at else None,
+        "created_at": order.created_at.replace(tzinfo=timezone.utc).isoformat() if order.created_at else None,
+        "started_at": order.started_at.replace(tzinfo=timezone.utc).isoformat() if order.started_at else None,
+        "completed_at": order.completed_at.replace(tzinfo=timezone.utc).isoformat() if order.completed_at else None,
     }
