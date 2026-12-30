@@ -10,7 +10,7 @@ export default function Settings() {
   const party = useOutletContext<ReturnType<typeof usePartyMode>>();
   const { data: recipesData, error: menuError, refetch: refreshMenu } =
     useApi<{ recipes: Pick<Recipe, 'id' | 'name' | 'category'>[] }>('/api/party/options');
-  const { data: health } = useApi<{ local_ip: string; controls_configured: boolean }>('/health');
+  const { data: health } = useApi<{ local_ip: string; home_hub_available: boolean; controls_configured: boolean }>('/health');
   const allRecipes = recipesData?.recipes || [];
 
   const [importing, setImporting] = useState(false);
@@ -83,6 +83,11 @@ export default function Settings() {
     url.port = '8001';
   }
   const guestUrl = url.href;
+  // HomeHub runs alongside Home Bar. The backend URL can be loopback-only.
+  const hosting = new URL('/quiet-atlas/household#bar-heading', window.location.origin);
+  const loopback = ['localhost', '127.0.0.1', '[::1]'].includes(hosting.hostname);
+  if (!loopback) hosting.protocol = 'https:';
+  hosting.port = hosting.protocol === 'https:' ? '8443' : '8000';
   const copyLink = async () => {
     try {
       await navigator.clipboard.writeText(guestUrl);
@@ -100,8 +105,18 @@ export default function Settings() {
       {/* PARTY MODE */}
       <div className="glass-card p-4 sm:p-8 mb-6">
         <h2 className="text-xs uppercase tracking-[0.2em] text-[var(--text-muted)] mb-3">Party Mode</h2>
-        {health && !health.controls_configured && <p className="mb-5 text-sm text-[var(--text-muted)]">
-          Orders and timers work independently. HomeHub lighting and music controls are not configured.
+        {health?.home_hub_available ? (
+          <div className="mb-5 text-sm text-[var(--text-muted)]">
+            <p className="mb-2">{party.active
+              ? 'Use HomeHub’s two codes to invite guests. End Party stops orders. Manage Social and music in HomeHub.'
+              : 'For a custom menu, choose drinks and start a party here first. Starting Social in HomeHub keeps that menu.'}</p>
+            <a className="inline-block py-2 underline text-[var(--gold)]" href={hosting.href} target="_blank" rel="noopener noreferrer">
+              Open HomeHub for Social, music &amp; guest Wi-Fi ↗
+            </a>
+            <p>Using a different HomeHub address? Open Household in your signed-in dashboard.</p>
+          </div>
+        ) : health && <p className="mb-5 text-sm text-[var(--text-muted)]">
+          Orders and timers work independently of HomeHub.
         </p>}
 
         {actionError && <p role="alert" className="mb-3 text-red-300">{actionError}</p>}
@@ -133,7 +148,7 @@ export default function Settings() {
 
             {/* Guest menu link + QR code */}
             <div className="p-5 rounded-xl mb-6" style={{ background: 'var(--bg-base)', border: '1px solid var(--border)' }}>
-              <p className="text-xs text-[var(--text-muted)] mb-3">Guest menu · Requires access to this network</p>
+              <p className="text-xs text-[var(--text-muted)] mb-3">Direct menu · Trusted devices only. This link requires access to the host network.</p>
               <div className="flex flex-col sm:flex-row gap-5 items-center">
                 {/* QR Code */}
                 <div className="shrink-0 p-3 rounded-xl bg-white">

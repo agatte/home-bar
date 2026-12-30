@@ -21,6 +21,7 @@ async def health_check(request: Request) -> dict:
     return {
         "status": "healthy",
         "service": "Home Bar",
+        "home_hub_available": bool(settings.HOME_HUB_URL),
         "controls_configured": bool(settings.HOME_HUB_URL and settings.HOME_HUB_API_KEY),
         "timestamp": datetime.now(timezone.utc).isoformat(),
         "local_ip": request.url.hostname if request.url.hostname not in {

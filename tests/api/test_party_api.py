@@ -17,6 +17,8 @@ class TestPartyAPI:
         })
         assert resp.status_code in (200, 201)
         assert resp.json()["active"] is True
+        mock_mode.assert_not_called()
+        mock_play.assert_not_called()
 
     async def test_deactivate(self, client):
         resp = await client.post("/api/party/deactivate")

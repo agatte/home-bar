@@ -84,9 +84,11 @@ The standalone service runs on port 8001. HomeHub reads a summary and can reques
 ### HomeHub integration
 
 - HomeHub reads `GET /api/status` and caches the summary for ten minutes. The host widget and guest page use `cocktail_suggestion` and `suggested` respectively. Both fields refer to the same pick. A failed calculation reports an unknown count.
-- A bodyless `POST /api/party/activate` starts a party without echoing Social mode or replacing the music. A manual start with JSON can request Social mode and the Cocktail Hour playlist. Starting twice reuses the same session. The host ends the party.
+- A bodyless `POST /api/party/activate` starts a party without echoing Social mode or replacing the music. Starting a custom menu also leaves the room and playback alone. Starting twice reuses the same session. The host ends the party.
 - Home Bar uses optional server-only settings `HOME_HUB_URL` and `HOME_HUB_API_KEY` for protected controls. Keep these controls off unless the connection is approved. A configured connection does not guarantee device availability. No owner key belongs in the browser.
 - Drink preparation can request Hue color. Last Call waits 15 minutes with or without device controls. Manual end cancels the timer. Restarting the service during a fade leaves the party open and clears the banner.
+- HomeHub opens ordering only for an accepted host Social request. Its guest gateway reads the uncached GET /api/party/guest-menu, submits a session-bound POST /api/orders and looks up GET /api/orders/{id}/progress only for tickets from that invitation. The ticket projection excludes guest names and notes. These LAN endpoints must stay behind the gateway for isolated guests.
+- Host controls and Sonos favorites stay in HomeHub. Switching lighting scenes or playing music never reopens a closed bar. Ending the party leaves the room and guest access under separate host control.
 - The dashboard may open the bar in a frame or another tab. A LAN menu link does not grant access through the separate HomeHub guest gateway.
 
 ## Database Schema (8 tables)

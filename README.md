@@ -26,6 +26,15 @@ Use Python 3.12 or 3.13 and Node 24. From a fresh checkout create a virtual envi
 
 The database is `data/home_bar.db` inside each installation. A root-level database is unused. Never replace the deployed database with a workstation copy.
 
+## Host with HomeHub
+
+1. For a short menu, choose drinks in Home Bar Settings and start a party. Otherwise Social opens the full menu.
+2. In the signed-in HomeHub dashboard, open Household → Home bar → Start Social & open bar. Check the result. Existing lighting rules and optional music mappings apply. Play a Sonos favorite explicitly if desired.
+3. Choose Invite guests via Wi-Fi. Have each guest scan the Wi-Fi code, then their own one-use invitation. Generate a new invitation for each phone. Keep the direct Home Bar link on the trusted network.
+4. Guests can order, track their drink, and use the existing music and lighting controls. End Party closes ordering. Use HomeHub to change modes or end guest access separately.
+
+Deploy Home Bar before the matching HomeHub release. The Settings shortcut assumes adjacent services on the same host with HomeHub on HTTPS port 8443 (HTTP port 8000 on loopback). Use the regular signed-in dashboard if the HTTPS hostname differs. Hosting through HomeHub needs no owner key in Home Bar.
+
 ## Check a change
 
 Run `python -m ruff check backend tests --select F,I` and `python -m pytest -p no:cacheprovider -q` from the root. In `frontend/` run `npm run lint -- --max-warnings 0` and `npm run build -- --emptyOutDir=false`. [GitHub checks](.github/workflows/check.yml) repeat these checks on a fresh runner. For UI work also exercise the affected screens at phone and desktop widths with isolated data.
@@ -38,6 +47,6 @@ Run `python -m ruff check backend tests --select F,I` and `python -m pytest -p n
 4. Check service state, `/health`, `/api/status`, `/menu`, `/bartender`, and the new JS asset. Compare the active counts with HomeHub's `/api/bar/status`. Its cache lasts ten minutes and may serve older data on failure.
 5. If validation fails, retain the backup and use a reviewed corrective or revert commit. Verify database compatibility before serving an older version. Never restore over newer orders automatically.
 
-Use one application process. The party lock and Last Call timer live in that process. An interrupted fade leaves the party open for the host. The guest link uses the browser origin and falls back to the private `LOCAL_IP` setting on loopback. A separate isolated guest Wi-Fi network needs an approved guest gateway.
+Use one application process. The party lock and Last Call timer live in that process. An interrupted fade leaves the party open for the host. The guest link uses the browser origin and falls back to the private `LOCAL_IP` setting on loopback. For isolated Wi-Fi, use the HomeHub invitation gateway.
 
 The separate Railway site is a different application. This repository does not deploy to Railway.

@@ -1,5 +1,11 @@
 # Development journal
 
+## 2026-12-29 · Guest hosting integration
+
+Added a restricted menu projection and ticket progress for HomeHub. Curated drinks and order validation use the same party as the direct menu. The Settings shortcut directs hosts to HomeHub for Social, lighting, music and Wi-Fi invitations. No new owner credential is needed.
+
+All 202 Python tests, lint and the production frontend build passed. The isolated browser run covered guest ordering, bartender preparation, delivery, Last Call and ending the party. Verify a real invited phone and the room after the coordinated owner-run release.
+
 ## 2026-12-29 · Hosting and usability audit
 
 **Scope.** Reviewed the eight browser routes, inventory, matching, recipe filtering, guest ordering, party lifecycle, HomeHub integration, deployment and repository workflow. The LAN app and Railway portfolio site have separate source histories.

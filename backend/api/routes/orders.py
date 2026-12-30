@@ -1,9 +1,11 @@
 """Order queue endpoints."""
 from fastapi import APIRouter, Depends, HTTPException, Query
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from backend.api.schemas.orders import OrderCreate, OrderStatusUpdate
 from backend.database import get_session
+from backend.models import Order, Recipe
 from backend.services import order_service, party_service
 
 router = APIRouter(prefix="/api/orders", tags=["orders"])
@@ -53,6 +55,20 @@ async def get_queue(session: AsyncSession = Depends(get_session)) -> dict:
     current = await party_service.get_current(session)
     orders = await order_service.get_queue(session, current["session"]["id"]) if current["active"] else []
     return {"orders": orders, "count": len(orders)}
+
+
+@router.get("/{order_id}/progress")
+async def order_progress(order_id: int, session: AsyncSession = Depends(get_session)) -> dict:
+    """HomeHub checks invitation ownership before looking up a ticket on the LAN."""
+    result = await session.execute(
+        select(Order.id, Order.session_id, Order.status, Recipe.name.label("recipe_name"))
+        .join(Recipe, Recipe.id == Order.recipe_id)
+        .where(Order.id == order_id)
+    )
+    ticket = result.mappings().first()
+    if not ticket:
+        raise HTTPException(404, "Order not found")
+    return dict(ticket)
 
 
 @router.patch("/{order_id}/status")
