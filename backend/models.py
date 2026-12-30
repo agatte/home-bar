@@ -63,6 +63,8 @@ class Bottle(Base):
     current_amount_pct: Mapped[int] = mapped_column(
         Integer, nullable=False, default=100
     )
+    # Preserve small pours between rounded slider readings.
+    remaining_ml: Mapped[Optional[float]] = mapped_column(Float, nullable=True)
     cost: Mapped[Optional[float]] = mapped_column(Float, nullable=True)
     purchase_date: Mapped[Optional[date]] = mapped_column(Date, nullable=True)
     barcode: Mapped[Optional[str]] = mapped_column(String(50), nullable=True)

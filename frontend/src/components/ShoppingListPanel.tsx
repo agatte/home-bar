@@ -1,3 +1,4 @@
+import { useShopping } from '../hooks/useShopping';
 import { useState } from 'react';
 import type { ShoppingListItem } from '../types';
 
@@ -9,16 +10,30 @@ interface ShoppingListPanelProps {
 export default function ShoppingListPanel({ items, loading }: ShoppingListPanelProps) {
   const [expanded, setExpanded] = useState<number | null>(null);
 
+  const saved = useShopping();
+  const picks = <div className="shopping-picks">
+    <h3>Saved ingredients</h3>
+    {saved.error ? <button className="bar-link" onClick={saved.refetch}>List unavailable · Retry</button>
+      : !saved.loading && !saved.items.length && <p>Save ingredients from a recipe to collect them here.</p>}
+    {saved.items.map(item => <div key={item.id} className="flex justify-between items-center gap-3">
+      <span>{item.name}</span>
+      <button className="bar-link" disabled={saved.busy} onClick={() => saved.change(item.id, false)}
+        aria-label={'Check off ' + item.name}>Got it ✓</button>
+    </div>)}
+    {saved.failure && <p role="alert">Couldn’t update the list. Try again.</p>}
+  </div>;
+
   if (loading) return <p className="text-[var(--text-muted)] text-center py-16">Loading...</p>;
   if (items.length === 0) return (
-    <div className="text-center py-24">
-      <h2 className="text-2xl text-[var(--text-muted)] mb-2">Fully stocked</h2>
+    <div>{picks}
+      <h2 className="text-2xl text-[var(--text-muted)] mb-2">No single-item suggestions</h2>
       <p className="text-sm text-[var(--text-muted)]">No single bottle would unlock a new recipe</p>
     </div>
   );
 
   return (
     <div>
+      {picks}
       <p className="text-sm text-[var(--text-muted)] mb-6">
         Each bottle below would unlock new cocktails with your current inventory.
       </p>

@@ -1,0 +1,130 @@
+.service-heading,.counter-nav,.ticket-line,.lane h2,.prep-heading,.pour,.service-actions,.timer-controls,.counter-counts,.prep-sheet h2 {
+  display:flex;align-items:center;justify-content:space-between;gap:12px
+}
+.service-heading {
+  padding:28px 4%;margin-bottom:26px;background:url('./assets/sprig.svg') 62% 42% / 220px auto no-repeat,
+  linear-gradient(105deg,#321b28,#5a2631 60%,#2b1821);border-radius:20px;border:1px solid var(--gold-border)
+}
+.service-heading h1,.prep-heading h1 {font-size:clamp(34px,4.2vw,56px);margin:8px 0 4px}
+.service-notice:not(:empty),.service-error {margin:12px 0;padding:10px 15px;background:#213630;border-radius:12px;color:var(--mint)}
+.service-error {background:#47242c;color:#ffcfbd}
+.queue-empty {padding:9vh 12px;text-align:center;color:var(--text-muted)}
+.queue-empty h2 {font-size:36px;color:var(--text-primary);margin-bottom:14px}
+.queue-empty .bar-link {margin:10px auto}
+.queue-board {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:22px}
+.lane,.prep-sheet,.ticket-rail {min-width:0}
+.lane h2,.ticket-rail h2,.prep-sheet h2,.cancel-dialog h2 {font-size:26px}
+.pending {--stage:#e6d6cf}
+.making {--stage:var(--gold)}
+.ready {--stage:var(--mint)}
+.lane h2 {padding:0 4px 15px;border-bottom:1px solid var(--border);color:var(--stage)}
+.lane h2 span {font:600 16px "Segoe UI",sans-serif;color:var(--stage)}
+.empty-lane {color:var(--text-muted);padding:20px 4px}
+.order-card,.prep-sheet,.ticket-rail {
+  background:var(--bg-surface);border:1px solid var(--border-subtle);border-radius:18px;padding:20px
+}
+.order-card {margin-top:14px}
+.making .order-card {background:linear-gradient(130deg,#39232a,#2d2026);border-color:#eeae673b}
+.ready .order-card,.ticket-rail,.prep-sheet.ready {background:linear-gradient(135deg,#1c3732,#1c282a);border-color:#89c79b45}
+.ticket-link {display:block}
+.ticket-link:hover h3,.rail-item:hover strong {color:var(--gold)}
+.ticket-line .bar-label,.prep-heading .bar-label {color:var(--stage);letter-spacing:1px;font-size:13px;flex-wrap:wrap;gap:5px}
+.ticket-line time,.prep-heading time {color:var(--text-muted);font-size:13px;white-space:nowrap;letter-spacing:0;text-transform:none;font-weight:400}
+.order-card h3 {font-size:27px;margin:12px 0 16px}
+.order-card h3 span {color:var(--gold);font-family:system-ui}
+.guest-note {padding:11px 14px;background:#16111778;border-left:3px solid var(--gold);border-radius:4px 10px 10px 4px;color:#ffe7cb;margin:14px 0}
+.guest-note strong {display:block;color:var(--gold);font-size:13px;margin-bottom:3px}
+.service-actions {margin-top:14px}
+.service-actions>.bar-btn {flex:1;min-height:50px;border-radius:12px}
+.ready .service-actions>.bar-btn {background:var(--mint)}
+.cancel-ticket,.timer-reset {min-height:46px;color:var(--text-muted);padding:0 6px;font-size:14px}
+.cancel-ticket:hover {color:#ffb2a1}
+.service-actions button:disabled {opacity:.55;cursor:default}
+.cancel-dialog {margin:auto;inset:0;width:min(420px,92vw);padding:26px;color:var(--text-primary);background:var(--bg-surface);border-radius:20px;border:1px solid var(--border)}
+.cancel-dialog::backdrop {background:#0b0811cc;backdrop-filter:blur(5px)}
+.cancel-dialog p {margin:12px 0}
+.cancel-dialog button {width:100%}
+.counter-page {padding-bottom:40px}
+.counter-nav {min-height:74px;border-bottom:1px solid var(--border-subtle)}
+.counter-nav label {display:flex;align-items:center;gap:14px;min-width:0;color:var(--text-muted)}
+.counter-nav select {border:1px solid var(--border);border-radius:14px;min-height:46px;max-width:360px;min-width:0;padding:0 12px;background:var(--bg-surface);color:var(--text-primary);cursor:pointer}
+.counter-counts {margin:18px 0;gap:0}
+.counter-counts button {flex:1;min-height:48px;color:var(--text-muted);font-size:15px}
+.counter-counts button+button {border-left:1px solid var(--border)}
+.counter-counts strong {font-size:24px;color:var(--text-primary);margin-right:5px}
+.counter-counts button:nth-child(2) strong {color:var(--gold)}
+.counter-counts button:last-child strong,.rail-item.ready small {color:var(--mint)}
+.counter-body {display:grid;grid-template-columns:minmax(0,1fr) 290px;gap:24px;align-items:start}
+.prep-sheet {padding:26px}
+.prep-heading {margin-bottom:18px}
+.prep-heading p {font-size:17px;color:var(--text-secondary)}
+.prep-photo {width:125px;height:125px;flex:none}
+.prep-grid {display:grid;grid-template-columns:minmax(0,.92fr) minmax(0,1.1fr);gap:28px;margin:24px 0}
+.prep-grid h2 {margin-bottom:12px}
+.prep-grid h2 small {font:500 14px system-ui;color:var(--gold)}
+.pour,.prep-step {border-top:1px solid var(--border-subtle);padding:12px 0;font-size:16px}
+.pour strong {color:var(--gold);font-variant-numeric:tabular-nums;text-align:right;max-width:48%;flex:none}
+.pour small,.garnish {display:block;color:var(--text-muted);font-size:14px;margin-top:4px}
+.pour .stock-warning {color:var(--gold)}
+.prep-step {padding:8px 0}
+.step-toggle {display:flex;gap:12px;align-items:center;text-align:left;min-height:46px;width:100%}
+.step-toggle span {border-radius:50%;width:33px;height:33px;display:grid;place-items:center;flex:none;color:var(--gold);border:1px solid var(--gold-border)}
+.step-toggle[aria-pressed=true] {color:var(--text-muted);text-decoration:line-through}
+.step-toggle[aria-pressed=true] span {background:var(--mint);color:#1d2624}
+.timer-controls {justify-content:flex-start;gap:6px;margin:6px 0;flex-wrap:wrap}
+.prep-timer,.timer-summary {display:inline-flex;align-items:center;gap:9px;font-weight:600;color:var(--gold);background:var(--gold-dim);border-radius:24px;font-variant-numeric:tabular-nums}
+.prep-timer {padding:0 12px;min-height:46px;font-size:14px;touch-action:manipulation;user-select:none;border:1px solid var(--gold-border)}
+.timer-summary {margin:5px 6px 5px 0;font-size:13px;padding:6px 12px}
+.timer-alerts:not(:empty) {display:flex;flex-wrap:wrap;gap:8px;padding:10px 0}
+.timer-alerts a {display:flex;align-items:center;min-height:44px;padding:6px 14px;color:var(--mint);background:#213630;border-radius:15px}
+.prep-sheet .service-actions {position:sticky;bottom:0;background:var(--bg-surface);border-top:1px solid var(--border);padding:12px 0}
+.prep-sheet.ready .service-actions {background:#1c2e2b}
+.prep-sheet .service-actions>.bar-btn {min-height:64px;font-size:19px}
+.handoff {padding:28px 0}
+.handoff p {max-width:45ch;margin-top:12px;font-size:17px}
+.ticket-rail h2 {margin:2px 0 18px}
+.rail-item {width:100%;display:block;text-align:left;border-top:1px solid #ffffff26;padding:13px 9px}
+.rail-item[aria-current] {background:#ffffff0d;border-left:3px solid var(--gold);padding-left:12px}
+.rail-item .ticket-line {color:#d4dfd9;font-size:14px;margin-bottom:4px}
+.rail-item small {color:var(--stage);font-weight:600;font-size:13px}
+.rail-item strong {display:block;font-size:17px}
+@media(max-width:1050px) {
+  .counter-body {grid-template-columns:minmax(0,1fr) 240px;gap:14px}
+  .prep-grid {grid-template-columns:100%;gap:20px}
+  .queue-board {gap:12px}
+  .order-card,.ticket-rail {padding:14px}
+  .service-actions {gap:6px}
+}
+@media(max-width:840px) {
+  .counter-body,.queue-board {grid-template-columns:100%;gap:20px}
+  .lane.ready {grid-row:1}
+  .lane:has(.empty-lane) {display:none}
+  .service-heading {background-size:0,cover;padding:19px}
+  .service-heading h1 {font-size:30px}
+  .counter-nav select {width:100%;font-size:16px}
+  .counter-nav label {font-size:0;gap:0;flex:1}
+  .counter-nav a:last-child {display:none}
+  .counter-counts {margin:10px 0}
+  .counter-counts button {font-size:13px}
+  .counter-counts strong {display:block;font-size:21px;margin:0}
+  .prep-sheet {padding:16px}
+  .prep-heading {margin-bottom:12px}
+  .prep-sheet .guest-note {margin:10px 0;padding-block:8px}
+  .prep-photo {width:80px;height:80px}
+  .prep-sheet .pour {padding-block:9px}
+  .prep-sheet .prep-grid h2 {margin-bottom:8px}
+  .prep-heading .bar-label {font-size:11px}
+  .prep-heading h1 {font-size:30px}
+  .prep-heading p {font-size:15px}
+  .prep-sheet .service-actions {padding-bottom:max(10px,env(safe-area-inset-bottom))}
+  .prep-sheet .service-actions>.bar-btn {min-height:54px;font-size:17px}
+  .prep-grid {margin:12px 0;gap:15px}
+  .order-card h3 {font-size:24px}
+  .lane h2 {font-size:23px;padding-bottom:10px}
+}
+@media(max-width:370px) {
+  .service-heading {padding:15px;gap:6px}
+  .service-heading h1 {font-size:24px}
+  .service-heading .bar-btn {padding-inline:8px;font-size:13px}
+  .prep-photo {width:60px;height:68px}
+}

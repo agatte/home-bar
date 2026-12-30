@@ -8,7 +8,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from backend.api.schemas.recipes import RecipeCreate, RecipeUpdate
 from backend.database import get_session
 from backend.models import Ingredient, Recipe, RecipeIngredient
-from backend.services import ingredient_service, suggestion_engine
+from backend.services import flavors, ingredient_service, suggestion_engine
 
 VALID_SORT_OPTIONS = {"name", "newest", "most_made", "fewest_ingredients"}
 
@@ -39,6 +39,9 @@ def _recipe_dict(recipe: Recipe, ingredients: list[dict] | None = None) -> dict:
         "times_made": recipe.times_made,
         "ingredient_count": len(ingredients) if ingredients is not None else 0,
         "ingredients": ingredients,
+        "flavors": flavors.profile(
+            i["ingredient_name"] for i in ingredients or [] if not i["is_garnish"] and not i["is_optional"]
+        ),
         "created_at": recipe.created_at.isoformat() if recipe.created_at else None,
         "updated_at": recipe.updated_at.isoformat() if recipe.updated_at else None,
     }
@@ -80,12 +83,14 @@ async def _get_recipe_ingredients(
 @router.get("/")
 async def list_recipes(
     search: str | None = Query(None),
+    flavor: str | None = Query(None),
     category: str | None = Query(None),
     is_favorite: bool | None = Query(None),
     source: str | None = Query(None),
     spirit: str | None = Query(None),
     glass_type: str | None = Query(None),
     makeable: bool | None = Query(None),
+    strict: bool = Query(False),
     max_missing: int = Query(0, ge=0, le=3),
     sort_by: str = Query("name"),
     limit: int = Query(50, ge=1, le=200),
@@ -108,9 +113,35 @@ async def list_recipes(
         .outerjoin(ing_count_sq, Recipe.id == ing_count_sq.c.recipe_id)
     )
 
-    # Standard filters
-    if search:
-        query = query.where(func.lower(Recipe.name).contains(search.lower()))
+    # Match flavor before pagination. A small, single projection avoids a query per recipe.
+    async def profiles(ids=None):
+        lines = select(
+            RecipeIngredient.recipe_id, Ingredient.name, RecipeIngredient.is_garnish,
+            RecipeIngredient.is_optional,
+        ).join(Ingredient, Ingredient.id == RecipeIngredient.ingredient_id)
+        if ids is not None:
+            lines = lines.where(RecipeIngredient.recipe_id.in_(ids))
+        names: dict[int, list[str]] = {}
+        required: dict[int, list[str]] = {}
+        for rid, name, garnish, optional in await session.execute(lines):
+            names.setdefault(rid, []).append(name)
+            if not garnish and not optional:
+                required.setdefault(rid, []).append(name)
+        return names, {rid: flavors.profile(items) for rid, items in required.items()}
+
+    if search or flavor:
+        names, tags = await profiles()
+        if flavor:
+            matching = [rid for rid, labels in tags.items()
+                        if flavor.casefold() in {label.casefold() for label in labels}]
+            query = query.where(Recipe.id.in_(matching))
+        for term in (search or "").casefold().split():
+            matching = [rid for rid, items in names.items()
+                        if any(term in item.casefold() for item in items + tags.get(rid, []))]
+            query = query.where(
+                func.lower(Recipe.name).contains(term, autoescape=True)
+                | Recipe.id.in_(matching)
+            )
     if category:
         query = query.where(Recipe.category == category)
     if is_favorite is not None:
@@ -123,7 +154,7 @@ async def list_recipes(
     # Makeable filter — uses suggestion engine
     if makeable:
         makeable_ids = await suggestion_engine.get_makeable_recipe_ids(
-            session, max_missing
+            session, max_missing, strict=strict
         )
         if not makeable_ids:
             return {"recipes": [], "total": 0, "limit": limit, "offset": offset}
@@ -169,12 +200,15 @@ async def list_recipes(
     result = await session.execute(query)
     rows = result.all()
 
+    if not search and not flavor:
+        _, tags = await profiles([row[0].id for row in rows])
     recipe_list = []
     for row in rows:
         recipe = row[0]
         count = row[1]
         d = _recipe_dict(recipe, ingredients=None)
         d["ingredient_count"] = count
+        d["flavors"] = tags.get(recipe.id, [])
         d.pop("ingredients")
         recipe_list.append(d)
 
@@ -395,10 +429,11 @@ async def scale_recipe(
 @router.get("/{recipe_id}/availability")
 async def get_availability(
     recipe_id: int,
+    servings: int = Query(1, ge=1, le=50),
     session: AsyncSession = Depends(get_session),
 ) -> dict:
     """Check ingredient availability for a recipe against current inventory."""
-    result = await suggestion_engine.get_recipe_availability(session, recipe_id)
+    result = await suggestion_engine.get_recipe_availability(session, recipe_id, servings=servings)
     if not result:
         raise HTTPException(status_code=404, detail="Recipe not found")
     return result

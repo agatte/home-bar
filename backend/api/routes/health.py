@@ -79,6 +79,7 @@ async def get_status(session: AsyncSession = Depends(get_session)) -> dict:
     return {
         "status": "ok",
         "bar_summary": {
+            "party_planning": True,
             "total_bottles": total_bottles,
             "low_stock_count": low_stock_count,
             "total_recipes": total_recipes,

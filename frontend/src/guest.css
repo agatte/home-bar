@@ -1,0 +1,41 @@
+.guest-menu {min-height:100dvh;background:#faf6ee;color:#362330;color-scheme:light;overflow-wrap:anywhere;padding:0 16px 50px}
+.guest-wrap {max-width:880px;margin:auto;display:grid;gap:18px;grid-template-columns:minmax(0,1fr)}
+.guest-menu header {display:flex;align-items:center;gap:8px;font:24px Georgia,serif;padding-top:22px}
+.guest-menu .bar-icon {color:#915f22;width:27px;height:27px}
+.guest-banner {background:url('./assets/citrus.svg') no-repeat right -16px center / 132px,linear-gradient(110deg,#362331,#643947);color:#fff9ec;border-radius:22px;padding:32px 126px 32px 26px}
+.guest-menu small {display:block;font:600 12px/1.45 Inter,sans-serif;letter-spacing:.12em;text-transform:uppercase;color:#81551f}
+.guest-banner small {color:#ffda97;margin-bottom:7px}
+.guest-menu h1,.guest-menu h2,.guest-drinks button span:first-of-type {font:400 clamp(29px,5vw,46px)/1.12 Georgia,serif;letter-spacing:-.025em;outline:none}
+.guest-menu h2 {font-size:30px}
+.guest-menu section,.guest-menu form,.guest-drinks button {background:#fffefa;border:1px solid #e5dacf;border-radius:18px;box-shadow:0 4px 14px #482e2010}
+.guest-menu section,.guest-menu form {display:grid;gap:16px;grid-template-columns:minmax(0,1fr);width:min(100%,510px);margin:auto;padding:clamp(16px,4vw,28px)}
+.guest-menu label {display:grid;gap:6px;font-size:15px;font-weight:600}
+.guest-menu button,.guest-menu a {color:#14645b;font-weight:600;min-height:46px;justify-self:start;cursor:pointer}
+.guest-menu a {justify-self:center;padding:12px}
+.guest-menu button:disabled {opacity:.55;cursor:default}
+.guest-menu :is(button,a,input,textarea):focus-visible {outline:3px solid #885521;outline-offset:2px}
+.guest-menu input,.guest-menu textarea,.guest-filter button {min-width:0;background:#fffefa;border:1px solid #c9bbac;border-radius:14px;padding:12px;font:400 16px/1.4 Inter,sans-serif}
+.guest-menu input,.guest-menu textarea {width:100%;color:#342331}
+.guest-menu :is(input,textarea)::placeholder {color:#716769}
+.guest-filter,.guest-selection,.guest-drinks button {display:flex;gap:12px;align-items:center}
+.guest-filter button {font-weight:600;font-size:14px;flex:none}
+.guest-filter [aria-pressed=true],.guest-menu .guest-cta {background:#14645b;color:white;border-color:#14645b}
+.guest-menu .guest-cta {width:100%;border-radius:14px;min-height:54px}
+.guest-drinks {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,330px),1fr));gap:12px}
+.guest-drinks button {width:100%;color:#362330;text-align:left;padding:10px 16px 10px 10px}
+.guest-drinks button:hover {border-color:#ae783b}
+.guest-drinks button span:first-of-type {font-size:23px;flex:1;min-width:0}
+.guest-drinks button span:last-child {color:#14645b;font-size:22px}
+.guest-drinks small {text-transform:capitalize;letter-spacing:0;color:#6a5956;font-size:13px;margin-top:6px;font-weight:400}
+.guest-photo {width:76px;height:82px;background:#f4ead7;border-radius:12px}
+.guest-alert {border-radius:12px;background:#ffebc3;color:#6a3714;padding:12px}
+.guest-menu ol {display:flex;gap:5px;text-align:center;font-size:13px;color:#6a5956}
+.guest-menu li {flex:1;border-top:5px solid #e5dacf;padding-top:8px}
+.guest-menu li.reached {color:#14645b;border-color:#14645b;font-weight:700}
+.guest-menu strong {color:#14645b;font-size:20px}
+@media(max-width:490px){
+  .guest-banner {padding:23px 88px 23px 18px;background-size:105px,cover;background-position:right -18px center,center}
+  .guest-wrap {gap:14px}
+  .guest-photo {width:62px;height:72px}
+  .guest-drinks button span:first-of-type {font-size:21px}
+}

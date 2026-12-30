@@ -16,20 +16,16 @@ const RULES: Rule[] = [
   { keyword: /\bmuddl(e|ing)\b/i, defaultSec: 10, label: 'Muddle' },
 ];
 
-// Matches "15 seconds", "10-15 seconds", "30 s", "20-second", "15 secs"
-const DURATION_PATTERN = /(\d+)\s*(?:[-\u2013\u2014]\s*(\d+))?\s*(?:second|sec|s)\b/i;
+// Use the upper bound of ranges, including "10–15 seconds" and "10-second".
+const DURATION = /\b(\d+)\s*(?:[-–—]\s*(\d+))?\s*-?\s*(seconds?|secs?|s|minutes?|mins?)\b/i;
 
-export function detectTechnique(stepText: string): Technique | null {
-  for (const rule of RULES) {
-    if (rule.keyword.test(stepText)) {
-      const match = stepText.match(DURATION_PATTERN);
-      let durationSec = rule.defaultSec;
-      if (match) {
-        const hi = match[2] ? parseInt(match[2], 10) : parseInt(match[1], 10);
-        if (hi > 0 && hi <= 300) durationSec = hi;
-      }
-      return { durationSec, label: rule.label };
-    }
+export function detectTechnique(text: string): Technique | null {
+  const rule = RULES.find(r => r.keyword.test(text));
+  const match = text.match(DURATION);
+  if (match) {
+    const seconds = Number(match[2] ?? match[1]) * (/^m/i.test(match[3]) ? 60 : 1);
+    if (seconds > 0 && seconds <= 3600) return { label: rule?.label ?? 'Wait', durationSec: seconds };
+    return null;
   }
-  return null;
+  return rule ? { label: rule.label, durationSec: rule.defaultSec } : null;
 }

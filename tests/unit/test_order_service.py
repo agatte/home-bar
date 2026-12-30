@@ -169,7 +169,7 @@ class TestCompleteOrder:
         await order_service.update_status(db_session, oid, "ready")
         await order_service.complete_order(db_session, oid, deduct_stock=True)
         await db_session.refresh(sample_bottles["makers"])
-        assert sample_bottles["makers"].current_amount_pct == 77  # 80 - 3
+        assert sample_bottles["makers"].current_amount_pct == 72  # 2 oz of 750 ml
 
     @patch("backend.services.order_service.home_hub_service.set_cocktail_lights", new_callable=AsyncMock)
     async def test_deduction_clamps_at_zero(self, mock_lights, db_session, recipe_with_bottle, sample_bottles):
@@ -232,7 +232,7 @@ class TestCompleteOrder:
         await order_service.complete_order(db_session, oid, deduct_stock=True)
 
         await db_session.refresh(sample_bottles["makers"])
-        assert sample_bottles["makers"].current_amount_pct == 77  # 80 - 3
+        assert sample_bottles["makers"].current_amount_pct == 72  # 2 oz of 750 ml
 
 
 class TestGetQueue:

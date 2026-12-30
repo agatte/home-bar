@@ -1,0 +1,80 @@
+.inventory h2,.bottle-dialog h2 {font-size:30px}
+.shelf-banner {
+  display:flex;align-items:center;justify-content:space-between;gap:14px;
+  padding:36px 5%;border-radius:22px;border:1px solid var(--gold-border);
+  background:url('./assets/citrus.svg') 64% 53%/auto 150% no-repeat,
+    radial-gradient(ellipse at 65% 50%,#884027,transparent 46%),linear-gradient(120deg,#321b28,#512331 64%,#281723)
+}
+.shelf-banner h1 {font-size:clamp(42px,5vw,68px);margin:8px 0}
+.shelf-banner p {color:#efdaca}
+.inventory button:disabled {opacity:.65}
+.inventory .bar-filters {margin-bottom:15px}
+.inventory .bar-filters button {padding-inline:11px}
+.restock h2 {font-size:26px}
+.restock .bar-job {width:100%;text-align:left;color:var(--text-primary)}
+.restock .bar-job span:first-child {color:inherit}
+.restock .bar-job span:last-child {color:var(--gold);font-weight:600}
+.inventory .restock .bar-btn {display:flex}
+.shelf-item {
+  width:100%;display:grid;grid-template-columns:48px minmax(0,1fr) 105px 12px;
+  gap:16px;align-items:center;text-align:left;border-top:1px solid var(--border-subtle);padding:18px 0
+}
+.shelf-item:hover,.ingredient-choice:hover,.stock-preset button:hover {background:var(--gold-dim)}
+.bottle-mark {width:46px;height:56px;display:grid;place-items:center;border:1px solid var(--gold-border);color:var(--gold);background:var(--gold-dim);border-radius:22px}
+.bottle-mark svg {width:28px;height:32px}
+.shelf-item small,.ingredient-choice small,.stock-tip {color:var(--text-muted);font-size:14px;display:block;margin-top:4px}
+.stock-level {text-align:right;font-variant-numeric:tabular-nums;color:var(--mint)}
+.stock-level.low {color:var(--gold)}
+.stock-track {display:block;height:5px;border-radius:6px;background:#ffffff1c;margin:6px 0;overflow:hidden}
+.stock-track span {display:block;background:currentColor;height:100%}
+.in-stock-message {color:var(--mint);padding:12px 0}
+.inventory [role=alert] {color:#ffb8ad;padding-block:10px}
+.empty-shelf {border-top:1px solid var(--border-subtle);padding-top:24px}
+.empty-shelf h3 {font-size:24px}
+.bottle-dialog {
+  position:fixed;inset:0;margin:auto;width:min(94%,510px);max-height:92dvh;overscroll-behavior:contain;
+  background:var(--bg-surface);border:1px solid var(--border);border-radius:22px;
+  color:var(--text-primary);padding:0 24px 20px;scrollbar-gutter:stable;color-scheme:dark
+}
+.bottle-dialog::backdrop {background:#0d0810c9;backdrop-filter:blur(5px)}
+.bottle-dialog header {
+  display:flex;align-items:center;justify-content:space-between;gap:15px;padding:12px 0;
+  position:sticky;top:0;background:var(--bg-surface);border-bottom:1px solid var(--border-subtle);z-index:1
+}
+.bottle-dialog summary {cursor:pointer;color:var(--gold);font-size:17px;padding:13px 0;border-bottom:1px solid var(--border-subtle)}
+.ingredient-choice {width:100%;text-align:left;padding:12px 6px;border-bottom:1px solid var(--border-subtle)}
+.bottle-dialog fieldset>label,.editor-pair label {display:block;font-size:14px;margin:12px 0 0;color:var(--text-secondary)}
+.bottle-dialog :is(input:not([type=search],[type=range]),textarea) {
+  border:1px solid var(--border);border-radius:10px;width:100%;display:block;
+  margin-top:5px;padding:9px 12px;background:var(--bg-base);font-size:16px;color:var(--text-primary)
+}
+.bottle-dialog input[type=range] {width:100%;height:44px;accent-color:var(--gold);display:block;cursor:pointer}
+.editor-pair,.stock-preset {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.stock-preset {grid-template-columns:repeat(5,1fr);gap:4px}
+.stock-preset button {min-height:44px;border:1px solid var(--border);border-radius:12px;text-align:center;font-size:14px}
+.stock-preset [aria-pressed=true] {color:var(--gold);background:var(--gold-dim)}
+.bottle-dialog .bar-btn {width:100%;margin:17px 0 0}
+.bottle-dialog p {margin-top:12px}
+.bottle-dialog fieldset>.bar-link {margin:auto}
+@media(max-width:980px) {
+  .shelf-banner {background-position:60% center,center,center;background-size:auto 108%,cover,cover}
+  .inventory .bar-filters {justify-content:flex-start;gap:3px}
+  .shelf-item {grid-template-columns:minmax(0,1fr) 80px 10px;gap:10px}
+  .bottle-mark {display:none}
+}
+@media(max-width:760px) {
+  .shelf-banner {padding:20px;display:block;background-position:111% 50%,center,center;background-size:47% auto,cover,cover}
+  .shelf-banner p {font-size:13px;max-width:63%}
+  .shelf-banner .bar-btn {margin-top:14px;padding-inline:18px}
+  .inventory h2 {font-size:26px}
+  .inventory .restock {padding:7px 15px}
+  .restock h2 {font:600 16px "Segoe UI",sans-serif}
+  .inventory .restock .bar-btn,.restock p {display:none}
+  .inventory .restock .bar-job {display:none}
+  .inventory .bar-filters {display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}
+  .inventory .bar-filters button {padding-inline:3px;font-size:13px;text-align:center}
+  .shelf-item small {font-size:13px}
+  .bottle-dialog {padding-inline:15px}
+  .bottle-dialog h2 {font-size:23px}
+  .stock-preset button {font-size:13px}
+}

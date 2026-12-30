@@ -1,10 +1,11 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { QRCodeSVG } from 'qrcode.react';
 import type { Recipe } from '../types';
-import { useOutletContext } from 'react-router-dom';
+import { Link, useOutletContext } from 'react-router-dom';
 import type { usePartyMode } from '../hooks/usePartyMode';
 import { useApi } from '../hooks/useApi';
 import api from '../lib/api';
+import { hostingUrl } from '../lib/hosting';
 
 export default function Settings() {
   const party = useOutletContext<ReturnType<typeof usePartyMode>>();
@@ -24,8 +25,12 @@ export default function Settings() {
   const venmoUsername = editedUsername ?? party.venmo_username ?? '';
   const [actionError, setActionError] = useState('');
   const [tipMessage, setTipMessage] = useState('');
+  const [savingTip, setSavingTip] = useState(false);
   const [copyMessage, setCopyMessage] = useState('');
   const [recipeFilter, setRecipeFilter] = useState('');
+  const endDialog = useRef<HTMLDialogElement>(null);
+  const counts = party.session?.order_counts;
+  const open = (counts?.pending ?? 0) + (counts?.making ?? 0) + (counts?.ready ?? 0);
   const [activating, setActivating] = useState(false);
 
   const handleSeed = async () => {
@@ -43,10 +48,10 @@ export default function Settings() {
     setActionError('');
     try {
       await api.post(`/api/party/${action}`, body);
-      party.refetch();
     } catch (err) {
       setActionError(err instanceof Error ? err.message : 'Could not update party');
     } finally {
+      party.refetch();
       setActivating(false);
     }
   };
@@ -57,11 +62,15 @@ export default function Settings() {
   });
 
   const handleVenmoSave = async () => {
+    setSavingTip(true);
+    setTipMessage('');
     try {
       await api.put('/api/party/venmo', { username: venmoUsername.trim() });
+      setVenmoUsername(venmoUsername.trim());
       setTipMessage(venmoUsername.trim() ? 'Saved' : 'Tip link removed');
       party.refetch();
     } catch { setTipMessage('Unable to save. Try again.'); }
+    finally { setSavingTip(false); }
   };
 
   const toggleRecipe = (id: number) => {
@@ -84,10 +93,7 @@ export default function Settings() {
   }
   const guestUrl = url.href;
   // HomeHub runs alongside Home Bar. The backend URL can be loopback-only.
-  const hosting = new URL('/quiet-atlas/household#bar-heading', window.location.origin);
-  const loopback = ['localhost', '127.0.0.1', '[::1]'].includes(hosting.hostname);
-  if (!loopback) hosting.protocol = 'https:';
-  hosting.port = hosting.protocol === 'https:' ? '8443' : '8000';
+  const hosting = hostingUrl();
   const copyLink = async () => {
     try {
       await navigator.clipboard.writeText(guestUrl);
@@ -105,11 +111,12 @@ export default function Settings() {
       {/* PARTY MODE */}
       <div className="glass-card p-4 sm:p-8 mb-6">
         <h2 className="text-xs uppercase tracking-[0.2em] text-[var(--text-muted)] mb-3">Party Mode</h2>
+        <Link className="bar-link" to="/plan">Plan a menu &amp; shopping list →</Link>
         {health?.home_hub_available ? (
           <div className="mb-5 text-sm text-[var(--text-muted)]">
             <p className="mb-2">{party.active
               ? 'Use HomeHub’s two codes to invite guests. End Party stops orders. Manage Social and music in HomeHub.'
-              : 'For a custom menu, choose drinks and start a party here first. Starting Social in HomeHub keeps that menu.'}</p>
+              : 'Start your menu here before selecting Social in HomeHub.'}</p>
             <a className="inline-block py-2 underline text-[var(--gold)]" href={hosting.href} target="_blank" rel="noopener noreferrer">
               Open HomeHub for Social, music &amp; guest Wi-Fi ↗
             </a>
@@ -158,7 +165,7 @@ export default function Settings() {
                 <div className="w-full sm:flex-1 min-w-0">
                   <p className="text-xs text-[var(--text-muted)] mb-2">Or share this link:</p>
                   <input id="guest-link" aria-label="Guest menu URL" readOnly value={guestUrl}
-                    className="block w-full text-sm text-[var(--gold)] bg-transparent py-1" />
+                    className="block min-h-11 w-full text-base text-[var(--gold)] bg-transparent py-1" />
                   <span role="status" className="text-sm">{copyMessage}</span>
                   <button
                     onClick={copyLink}
@@ -173,25 +180,35 @@ export default function Settings() {
 
             <div className="flex gap-3">
               <button
-                disabled={activating || party.last_call} onClick={() => partyAction('last-call')}
+                disabled={activating || party.refreshing || party.last_call} onClick={() => partyAction('last-call?session_id=' + party.session?.id)}
                 className="flex-1 py-3 rounded-xl text-sm font-medium cursor-pointer transition-all border"
                 style={{ borderColor: 'var(--gold-border)', color: 'var(--gold)', background: 'var(--gold-dim)' }}
               >
                 {party.last_call ? 'Last Call in progress' : 'Last Call (15 min)'}
               </button>
               <button
-                disabled={activating} onClick={() => partyAction('deactivate')}
+                disabled={activating || party.refreshing} onClick={() => endDialog.current?.showModal()}
                 className="flex-1 py-3 rounded-xl text-sm font-medium cursor-pointer transition-all border"
                 style={{ borderColor: '#ef444440', color: '#ef4444', background: 'rgba(239,68,68,0.05)' }}
               >
                 End Party
               </button>
+              <dialog key={party.session?.id} ref={endDialog} className="cancel-dialog" aria-labelledby="end-title">
+                <h2 id="end-title">End {party.session?.name}?</h2>
+                <p>{open} open {open === 1 ? 'ticket' : 'tickets'}. Ending the party cancels all unfinished orders, including any that arrive now.</p>
+                <p>Music and Social stay under HomeHub control.</p>
+                <button className="bar-btn primary" onClick={() => endDialog.current?.close()}>Keep party open</button>
+                <button className="cancel-ticket" disabled={activating || party.refreshing} onClick={() => {
+                  endDialog.current?.close();
+                  void partyAction('deactivate?session_id=' + party.session?.id);
+                }}>End party and close orders</button>
+              </dialog>
             </div>
           </div>
         ) : (
           <div>
             <p className="text-sm text-[var(--text-muted)] mb-5">
-              Activate party mode to let guests order drinks from their phones.
+              Quick start opens all recipes unless you select a shorter menu.
             </p>
 
             {/* Session name */}
@@ -213,8 +230,8 @@ export default function Settings() {
                   Select menu ({selectedRecipeIds.size > 0 ? `${selectedRecipeIds.size} selected` : 'all recipes'})
                 </label>
                 <div className="flex gap-2">
-                  <button onClick={selectAll} className="text-xs text-[var(--gold)] cursor-pointer">All</button>
-                  <button onClick={selectNone} className="text-xs text-[var(--text-muted)] cursor-pointer">Reset</button>
+                  <button onClick={selectAll} className="min-h-11 min-w-11 text-sm text-[var(--gold)] cursor-pointer">All</button>
+                  <button onClick={selectNone} className="min-h-11 min-w-11 text-sm text-[var(--text-muted)] cursor-pointer">Reset</button>
                 </div>
               </div>
               <input
@@ -227,7 +244,7 @@ export default function Settings() {
               {menuError && <button onClick={refreshMenu}>Menu unavailable. Retry</button>}
               <div className="max-h-48 overflow-y-auto rounded-xl border border-[var(--border)]" style={{ background: 'var(--bg-base)' }}>
                 {filteredRecipes.map((r) => (
-                  <label key={r.id} className="flex items-center gap-3 px-3 py-2 hover:bg-[var(--bg-elevated)] cursor-pointer text-sm">
+                  <label key={r.id} className="flex min-h-11 items-center gap-3 px-3 py-2 hover:bg-[var(--bg-elevated)] cursor-pointer text-sm">
                     <input
                       type="checkbox"
                       checked={selectedRecipeIds.has(r.id)}
@@ -243,7 +260,7 @@ export default function Settings() {
 
             <button
               onClick={handleActivate}
-              disabled={activating || !allRecipes.length}
+              disabled={activating || party.refreshing || !allRecipes.length}
               className="w-full py-3.5 rounded-xl font-medium cursor-pointer transition-all disabled:opacity-50"
               style={{ background: 'var(--gold)', color: '#000' }}
             >
@@ -260,22 +277,23 @@ export default function Settings() {
       <div className="glass-card p-4 sm:p-8 mb-6">
         <h2 className="text-xs uppercase tracking-[0.2em] text-[var(--text-muted)] mb-5">Tip Jar</h2>
         <p className="text-sm text-[var(--text-muted)] mb-4">
-          Set your Venmo username to show a tip button on the guest menu.
+          Show a Venmo tip button on the trusted-device menu only.
         </p>
         <div className="flex gap-2">
           <input
             type="text"
             value={venmoUsername}
+            disabled={party.loading || !!party.error || savingTip}
             onChange={(e) => { setVenmoUsername(e.target.value); setTipMessage(''); }}
             aria-label="Tip username" placeholder="YourVenmoUsername"
             className="min-w-0 flex-1 bg-[var(--bg-base)] border border-[var(--border)] rounded-xl px-4 py-2.5 text-sm text-[var(--text-primary)] placeholder-[var(--text-muted)] focus:border-[var(--gold-border)] focus:outline-none"
           />
           <button
-            onClick={handleVenmoSave}
+            disabled={party.loading || !!party.error || savingTip} onClick={handleVenmoSave}
             className="px-4 py-2.5 rounded-xl text-sm font-medium cursor-pointer transition-all"
             style={{ background: 'var(--gold-dim)', color: 'var(--gold)', border: '1px solid var(--gold-border)' }}
           >
-            Save
+            {savingTip ? 'Saving…' : 'Save'}
           </button>
         </div>
       </div>
@@ -327,22 +345,29 @@ interface IgnoredIngredient {
 }
 
 function IgnoredIngredients() {
-  const { data, refetch } = useApi<{ ingredients: IgnoredIngredient[]; count: number }>('/api/preferences/ignored');
+  const { data, refetch, loading, error } = useApi<{ ingredients: IgnoredIngredient[]; count: number }>('/api/preferences/ignored');
+  const [status, setStatus] = useState<'idle' | 'pending' | 'failed'>('idle');
   const items = data?.ingredients || [];
 
   const remove = async (id: number) => {
-    await api.delete(`/api/preferences/ignored/${id}`);
-    refetch();
+    setStatus('pending');
+    try {
+      await api.delete(`/api/preferences/ignored/${id}`);
+      refetch();
+      setStatus('idle');
+    } catch { setStatus('failed'); }
   };
 
   return (
     <div className="glass-card p-4 sm:p-8 mb-6">
       <h2 className="text-xs uppercase tracking-[0.2em] text-[var(--text-muted)] mb-3">Ignored Ingredients</h2>
       <p className="text-sm text-[var(--text-muted)] mb-5">
-        Ingredients you'll never have. Recipes won't penalize you for missing these — they'll show as makeable. Add via the
-        "ignore for me" link next to a missing ingredient on any recipe.
+        Choose “Ignore for me” on a recipe to skip a missing ingredient in suggestions.
+        You’ll still see a reminder to review the recipe before making it.
       </p>
-      {items.length === 0 ? (
+      {status === 'failed' && <p role="alert">Couldn’t update ignored ingredients. Try again.</p>}
+      {error ? <button className="bar-link" onClick={refetch}>Ignored ingredients unavailable · Retry</button>
+        : loading ? <p>Checking preferences…</p> : items.length === 0 ? (
         <p className="text-xs text-[var(--text-muted)] italic">Nothing ignored yet.</p>
       ) : (
         <ul className="divide-y divide-[var(--border-subtle)]">
@@ -351,9 +376,10 @@ function IgnoredIngredients() {
               <span className="text-sm text-[var(--text-secondary)]">{ing.name}</span>
               <button
                 onClick={() => remove(ing.id)}
-                className="text-xs text-[var(--text-muted)] hover:text-red-400 cursor-pointer"
+                disabled={status === 'pending'}
+                className="min-h-11 text-sm text-[var(--text-muted)] hover:text-red-400 cursor-pointer"
               >
-                un-ignore
+                Stop ignoring
               </button>
             </li>
           ))}
@@ -379,9 +405,10 @@ interface PartySessionHistory {
 }
 
 function PartyHistory() {
-  const { data, loading } = useApi<{ sessions: PartySessionHistory[]; count: number }>('/api/party/history');
+  const { data, loading, error, refetch } = useApi<{ sessions: PartySessionHistory[]; count: number }>('/api/party/history');
   const sessions = data?.sessions?.filter(s => s.ended_at) || []; // Only show completed sessions
 
+  if (error) return <button className="bar-link" onClick={refetch}>Party history unavailable · Retry</button>;
   if (loading || sessions.length === 0) return null;
 
   const formatDate = (iso: string) => {

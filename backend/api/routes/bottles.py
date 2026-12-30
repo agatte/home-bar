@@ -73,6 +73,7 @@ def _bottle_dict(
         "brand": bottle.brand,
         "volume_ml": bottle.volume_ml,
         "current_amount_pct": bottle.current_amount_pct,
+        "remaining_ml": bottle.remaining_ml,
         "cost": bottle.cost,
         "purchase_date": bottle.purchase_date.isoformat() if bottle.purchase_date else None,
         "barcode": bottle.barcode,
@@ -220,11 +221,16 @@ async def update_bottle(
         raise HTTPException(status_code=404, detail="Bottle not found")
 
     update_data = body.model_dump(exclude_unset=True)
+    for field in ("name", "volume_ml", "current_amount_pct", "low_stock_threshold"):
+        if field in update_data and update_data[field] is None:
+            raise HTTPException(422, f"{field} cannot be empty")
     if "ingredient_id" in update_data:
         ing = await ingredient_service.get_by_id(session, update_data["ingredient_id"])
         if not ing:
             raise HTTPException(status_code=404, detail="Ingredient not found")
 
+    if "current_amount_pct" in update_data or "volume_ml" in update_data:
+        bottle.remaining_ml = None
     for key, value in update_data.items():
         setattr(bottle, key, value)
 

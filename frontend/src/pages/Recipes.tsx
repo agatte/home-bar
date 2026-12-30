@@ -1,11 +1,14 @@
-import DrinkImage from '../components/DrinkImage';
+import DrinkSearch from '../components/DrinkSearch';
+import Favorite from '../components/Favorite';
+import Glass from '../components/Glass';
+import { useBrowse, useListPosition } from '../hooks/useBrowse';
 import { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import type { Recipe, SpiritFamily } from '../types';
 import { useApi } from '../hooks/useApi';
 import api from '../lib/api';
 
-const CATEGORIES = ['all', 'classic', 'modern', 'tiki', 'shot', 'mocktail'];
+const CATEGORIES = ['all', 'classic', 'modern', 'tiki', 'shot'];
 const SORT_OPTIONS = [
   { value: 'name', label: 'A\u2013Z' },
   { value: 'newest', label: 'Newest' },
@@ -15,15 +18,8 @@ const SORT_OPTIONS = [
 const PAGE_SIZE = 60;
 
 export default function Recipes() {
-  // Filter state
-  const [search, setSearch] = useState('');
-  const [category, setCategory] = useState('all');
-  const [favOnly, setFavOnly] = useState(false);
-  const [makeable, setMakeable] = useState(false);
-  const [spirit, setSpirit] = useState<string | null>(null);
-  const [glassType, setGlassType] = useState<string | null>(null);
-  const [sortBy, setSortBy] = useState('name');
-  const [showFilters, setShowFilters] = useState(false);
+  const { search, flavor, clearFilters, category, setCategory, favOnly, gallery, setGallery, makeable, setMakeable,
+    spirit, setSpirit, glassType, setGlassType, sortBy, setSortBy, showFilters, setShowFilters } = useBrowse();
 
   // Pagination state
   const [page, setPage] = useState({ key: '', offset: 0 });
@@ -39,10 +35,14 @@ export default function Recipes() {
 
   // Build recipe query
   const params = new URLSearchParams();
+  if (flavor) params.set('flavor', flavor);
   if (search) params.set('search', search);
   if (category !== 'all') params.set('category', category);
   if (favOnly) params.set('is_favorite', 'true');
-  if (makeable) params.set('makeable', 'true');
+  if (makeable) {
+    params.set('makeable', 'true');
+    params.set('strict', 'true');
+  }
   if (spirit) params.set('spirit', spirit);
   if (glassType) params.set('glass_type', glassType);
   if (sortBy !== 'name') params.set('sort_by', sortBy);
@@ -72,101 +72,54 @@ export default function Recipes() {
     return () => { current = false; };
   }, [key, offset, page]);
 
+  useListPosition('recipes', !loading, allRecipes.length, !error && allRecipes.length < total
+    ? () => setPage({ key, offset: allRecipes.length }) : undefined);
   const spiritFamilies = spiritData?.spirit_families || [];
   const glassTypes = glassData?.glass_types || [];
 
   // Count active "extra" filters for badge
   const extraFilterCount =
-    (spirit ? 1 : 0) + (glassType ? 1 : 0) + (sortBy !== 'name' ? 1 : 0);
+    (spirit ? 1 : 0) + (glassType ? 1 : 0) + (sortBy !== 'name' ? 1 : 0) +
+    (category !== 'all' && category !== 'mocktail' ? 1 : 0);
 
-  const toggleFavorite = async (e: React.MouseEvent, id: number) => {
-    e.preventDefault();
-    e.stopPropagation();
-    try {
-      const updated = await api.post<{ is_favorite: boolean }>(`/api/recipes/${id}/favorite`);
-      if (favOnly) {
-        setPage({ key, offset: 0 });
-      } else {
-        setResult(prev => ({ ...prev, recipes: prev.recipes.map(r =>
-          r.id === id ? { ...r, is_favorite: updated.is_favorite } : r) }));
-      }
-    } catch {
-      setResult(prev => ({ ...prev, error: 'Could not save favorite. Please try again.' }));
-    }
-  };
+  function updateFavorite(updated: Recipe) {
+    setResult(prev => {
+      const remove = favOnly && !updated.is_favorite && prev.recipes.some(r => r.id === updated.id);
+      return { ...prev, total: prev.total - Number(remove),
+        recipes: remove ? prev.recipes.filter(r => r.id !== updated.id)
+          : prev.recipes.map(r => r.id === updated.id ? updated : r) };
+    });
+  }
 
   return (
-    <div>
-      {/* Header */}
-      <div className="mb-10">
-        <h1 className="text-4xl text-[var(--text-primary)] mb-2">Recipes</h1>
-        <p className="text-[var(--text-muted)]">{total} cocktails in your collection</p>
+    <div className="bar-catalog">
+      <div className="index-banner">
+        <span className="bar-label">Recipe collection</span>
+        <h1>Drink index</h1>
+        <p>{loading ? 'Finding drinks…' : total + (total === 1 ? ' matching drink' : ' matching drinks')}</p>
       </div>
 
-      {/* Row 1: Search + main filters */}
-      <div className="flex flex-wrap items-center gap-3 mb-3">
-        <div className="relative w-full sm:flex-1 sm:min-w-48 max-w-sm">
-          <input
-            type="text"
-            aria-label="Search cocktails" placeholder="Search cocktails..."
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            className="w-full bg-[var(--bg-surface)] border border-[var(--border)] rounded-full px-5 py-2.5 text-sm text-[var(--text-primary)] placeholder-[var(--text-muted)] focus:border-[var(--gold-border)] focus:outline-none transition-colors"
-          />
-        </div>
-        <div className="flex flex-wrap gap-1.5">
-          {CATEGORIES.map((cat) => (
-            <button
-              key={cat}
-              onClick={() => setCategory(cat)}
-              className={`px-4 py-2 text-xs rounded-full border transition-all duration-200 cursor-pointer capitalize ${
-                category === cat
-                  ? 'bg-[var(--gold-dim)] border-[var(--gold-border)] text-[var(--gold)]'
-                  : 'border-[var(--border)] text-[var(--text-muted)] hover:text-[var(--text-secondary)] hover:border-[var(--border)]'
-              }`}
-            >
-              {cat}
-            </button>
-          ))}
-        </div>
-        <button
-          onClick={() => setFavOnly(!favOnly)}
-          className={`px-4 py-2 text-xs rounded-full border transition-all duration-200 cursor-pointer ${
-            favOnly
-              ? 'bg-[var(--gold-dim)] border-[var(--gold-border)] text-[var(--gold)]'
-              : 'border-[var(--border)] text-[var(--text-muted)] hover:text-[var(--text-secondary)]'
-          }`}
-        >
-          Favorites
+      <DrinkSearch />
+      <div className="catalog-actions">
+        <button aria-pressed={gallery} onClick={() => setGallery(!gallery)}>Gallery</button>
+        <button aria-pressed={makeable} onClick={() => setMakeable(!makeable)}>Can Make</button>
+        <button aria-expanded={showFilters} onClick={() => setShowFilters(!showFilters)}>
+          Filters{extraFilterCount > 0 && ' (' + extraFilterCount + ')'}
         </button>
-        <button
-          onClick={() => setMakeable(!makeable)}
-          className={`px-4 py-2 text-xs rounded-full border transition-all duration-200 cursor-pointer ${
-            makeable
-              ? 'bg-[var(--success-dim)] border-emerald-500/30 text-emerald-400'
-              : 'border-[var(--border)] text-[var(--text-muted)] hover:text-[var(--text-secondary)]'
-          }`}
-        >
-          Can Make
-        </button>
-        <button
-          onClick={() => setShowFilters(!showFilters)}
-          className={`px-4 py-2 text-xs rounded-full border transition-all duration-200 cursor-pointer ${
-            showFilters || extraFilterCount > 0
-              ? 'bg-[var(--gold-dim)] border-[var(--gold-border)] text-[var(--gold)]'
-              : 'border-[var(--border)] text-[var(--text-muted)] hover:text-[var(--text-secondary)]'
-          }`}
-        >
-          Filters{extraFilterCount > 0 && ` (${extraFilterCount})`}
-        </button>
+        {(search || flavor || favOnly || category !== 'all' || makeable || extraFilterCount > 0) &&
+          <button onClick={clearFilters}>Clear filters</button>}
       </div>
 
       {/* Row 2: Expanded filters */}
       {showFilters && (
         <div className="flex flex-wrap items-center gap-3 mb-3 pb-5 border-b border-[var(--border-subtle)]">
+          <div className="bar-filters" aria-label="Category">
+            {CATEGORIES.map(c => <button className="capitalize" key={c} aria-pressed={category === c}
+              onClick={() => setCategory(c)}>{c}</button>)}
+          </div>
           {/* Spirit pills */}
           {spiritFamilies.length > 0 && (
-            <div className="flex items-center gap-1.5">
+            <div className="flex flex-wrap items-center gap-1.5">
               <span className="text-xs text-[var(--text-muted)] mr-1">Spirit:</span>
               <button
                 onClick={() => setSpirit(null)}
@@ -199,7 +152,7 @@ export default function Recipes() {
             <div className="flex items-center gap-1.5">
               <span className="text-xs text-[var(--text-muted)] mr-1">Glass:</span>
               <select
-                value={glassType || ''}
+                aria-label="Glass type" value={glassType || ''}
                 onChange={(e) => setGlassType(e.target.value || null)}
                 className="bg-[var(--bg-surface)] border border-[var(--border)] rounded-full px-4 py-1.5 text-xs text-[var(--text-secondary)] focus:border-[var(--gold-border)] focus:outline-none transition-colors cursor-pointer appearance-none pr-8"
                 style={{ backgroundImage: 'url("data:image/svg+xml,%3Csvg xmlns=\'http://www.w3.org/2000/svg\' width=\'12\' height=\'12\' fill=\'%23888\' viewBox=\'0 0 16 16\'%3E%3Cpath d=\'M8 11L3 6h10z\'/%3E%3C/svg%3E")', backgroundRepeat: 'no-repeat', backgroundPosition: 'right 10px center' }}
@@ -216,7 +169,7 @@ export default function Recipes() {
           <div className="flex items-center gap-1.5">
             <span className="text-xs text-[var(--text-muted)] mr-1">Sort:</span>
             <select
-              value={sortBy}
+              aria-label="Sort recipes" value={sortBy}
               onChange={(e) => setSortBy(e.target.value)}
               className="bg-[var(--bg-surface)] border border-[var(--border)] rounded-full px-4 py-1.5 text-xs text-[var(--text-secondary)] focus:border-[var(--gold-border)] focus:outline-none transition-colors cursor-pointer appearance-none pr-8"
               style={{ backgroundImage: 'url("data:image/svg+xml,%3Csvg xmlns=\'http://www.w3.org/2000/svg\' width=\'12\' height=\'12\' fill=\'%23888\' viewBox=\'0 0 16 16\'%3E%3Cpath d=\'M8 11L3 6h10z\'/%3E%3C/svg%3E")', backgroundRepeat: 'no-repeat', backgroundPosition: 'right 10px center' }}
@@ -227,15 +180,7 @@ export default function Recipes() {
             </select>
           </div>
 
-          {/* Clear all filters */}
-          {extraFilterCount > 0 && (
-            <button
-              onClick={() => { setSpirit(null); setGlassType(null); setSortBy('name'); }}
-              className="px-3 py-1.5 text-xs text-[var(--text-muted)] hover:text-[var(--gold)] transition-colors cursor-pointer"
-            >
-              Clear filters
-            </button>
-          )}
+
         </div>
       )}
 
@@ -245,7 +190,9 @@ export default function Recipes() {
       {loading && offset === 0 && (
         <p className="text-[var(--text-muted)] text-center py-20">Loading...</p>
       )}
-      {error && <p className="text-red-400 text-center py-20">{error}</p>}
+      {error && <p role="alert" className="text-red-300 py-6">{error}
+        <button className="bar-link" onClick={() => setPage({ key, offset })}>Reload recipes</button>
+      </p>}
 
       {!loading && !error && allRecipes.length === 0 && (
         <div className="text-center py-24">
@@ -258,53 +205,22 @@ export default function Recipes() {
         </div>
       )}
 
-      {/* Recipe grid */}
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
-        {allRecipes.map((recipe) => (
-          <Link
-            key={recipe.id}
-            to={`/recipes/${recipe.slug}`}
-            className="group relative rounded-2xl overflow-hidden cursor-pointer border border-[var(--border-subtle)] hover:border-[var(--gold-border)] transition-all duration-300"
-            style={{ aspectRatio: '3/4' }}
-          >
-            {/* Full-bleed image */}
-            <DrinkImage drink={recipe} className="absolute inset-0 w-full h-full object-cover transition-transform duration-500 group-hover:scale-105" />
-            {/* Gradient overlay */}
-            <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/30 to-transparent" />
-
-            {/* Favorite star */}
-            <button
-              aria-label={`Favorite ${recipe.name}`} aria-pressed={recipe.is_favorite}
-              onClick={(e) => toggleFavorite(e, recipe.id)}
-              className={`absolute top-3 right-3 z-10 size-11 bg-black/65 rounded-full text-xl transition-all duration-200 cursor-pointer ${
-                recipe.is_favorite ? 'text-[var(--gold)] drop-shadow-lg' : 'text-white/85 hover:text-white/70'
-              }`}
-            >
-              {recipe.is_favorite ? '\u2605' : '\u2606'}
-            </button>
-
-            {/* Content overlay at bottom */}
-            <div className="absolute bottom-0 left-0 right-0 p-5 z-10">
-              <h3 className="text-xl font-medium text-white mb-2 tracking-tight"
-                style={{ fontFamily: "'Playfair Display', Georgia, serif" }}>
-                {recipe.name}
-              </h3>
-              <div className="flex items-center gap-3">
-                <span className="text-xs px-2.5 py-1 bg-white/10 backdrop-blur-sm text-white/70 rounded-full capitalize">
-                  {recipe.category}
-                </span>
-                {recipe.glass_type && (
-                  <span className="text-xs text-white/85">{recipe.glass_type}</span>
-                )}
-                <span className="text-xs text-white/85 ml-auto">
-                  {recipe.ingredient_count} ingredients
-                </span>
-              </div>
-            </div>
+      <div className={gallery ? "recipe-gallery" : "recipe-rows"}>
+      {allRecipes.map(recipe => (
+        <div className="bar-row" key={recipe.id}>
+          <Link className="drink-link" id={'recipe-' + recipe.id}
+            to={'/recipes/' + recipe.slug} state={{ from: 'Recipes' }}>
+            <Glass drink={recipe} className="row-art" />
+            <span className="min-w-0">
+              <span className="bar-name">{recipe.name}</span>
+              <small className="capitalize">{recipe.flavors.slice(0, 3).join(' · ') || [recipe.category, recipe.glass_type].filter(Boolean).join(' · ')}</small>
+            </span>
           </Link>
-        ))}
-      </div>
+          <Favorite recipe={recipe} onSave={updateFavorite} />
+        </div>
+      ))}
 
+      </div>
       {/* Load More */}
       {allRecipes.length < total && (
         <div className="flex justify-center mt-10">
