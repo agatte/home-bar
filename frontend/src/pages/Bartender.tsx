@@ -51,14 +51,15 @@ function Preparation({ order, service }: { order: Order; service: Service }) {
                 const item = stock.data?.ingredients.find(line => line.line_id === i.id);
                 const source = item?.bottles?.map(b => b.name + ' #' + b.id).join(' + ');
                 return <li key={i.id} className="pour">
-                  <div>{i.ingredient_name}
+                  <div>{item?.adjusted ? item.substitute_name : i.ingredient_name}
                     {i.is_optional ? <small>Optional</small> : item && !stock.error &&
                       <small className={item.status === 'have' ? '' : 'stock-warning'}>
-                        {item.status === 'substitute' ? 'Optional swap · ' + item.substitute_name :
-                          item.status !== 'have' ? 'Check stock' : source}
+                        {item.staple ? 'Household staple' : item.adjusted ? 'For ' + i.ingredient_name + ' · ' + source :
+                          item.status === 'substitute' ? 'Check swap · ' + item.substitute_name :
+                          item.status !== 'have' ? 'Check stock' : item.required_ml == null ? 'Check quantity · ' + source : source}
                       </small>}
                   </div>
-                  <strong>{i.amount != null ? [formatAmount(i.amount), i.unit].filter(Boolean).join(' ') : i.original_text || i.unit || '—'}</strong>
+                  <strong>{item?.adjusted ? '≈ ' + item.required_ml?.toFixed(1) + ' ml' : i.amount != null ? [formatAmount(i.amount), i.unit].filter(Boolean).join(' ') : i.original_text || i.unit || '—'}</strong>
                 </li>;
               })}
             </ul>

@@ -8,7 +8,8 @@ import { nextField } from '../lib/nextField';
 import { hostingUrl } from '../lib/hosting';
 import '../planner.css';
 
-type Recipe = { id: number; name: string; category: string; ready: boolean };
+import type { MenuOption as Recipe } from '../types';
+const groups = { ready: 'Ready for one', swap: 'With swap', review: 'Check first', missing: 'Missing' };
 type Plan = { name: string; version: number; guests: number; rounds: number;
   drinks: { id: number; servings: number | null }[] };
 type Item = { id: number; name: string };
@@ -54,7 +55,7 @@ function Editor({ saved, recipes }: { saved: Plan | null; recipes: Recipe[] }) {
   const display = report ?? (updating ? result?.report : undefined);
   const choices = recipes.filter(r => (!mocktails || r.category === 'mocktail') &&
     r.name.toLowerCase().includes(search.trim().toLowerCase()) && !plan.drinks.some(d => d.id === r.id))
-    .sort((a, b) => Number(b.ready) - Number(a.ready));
+    .sort((a, b) => Object.keys(groups).indexOf(a.availability) - Object.keys(groups).indexOf(b.availability));
   const live = party.active;
 
   useEffect(() => {
@@ -145,7 +146,7 @@ function Editor({ saved, recipes }: { saved: Plan | null; recipes: Recipe[] }) {
         <div className="plan-choices">
           {choices.map(r => <button key={r.id} aria-label={'Add ' + r.name} disabled={plan.drinks.length >= 100}
             onClick={() => edit({ drinks: [...plan.drinks, { id: r.id, servings: null }] })}>
-            <span>{r.name}<small>{r.category} · {r.ready ? "Ready for one" : "Check stock"}</small></span><em>＋</em></button>)}
+            <span>{r.name}<small>{r.category} · {groups[r.availability]}</small>{r.reasons?.map((reason, i) => <small key={i}>{reason}</small>)}</span><em>＋</em></button>)}
           {!choices.length && <p>{recipes.length ? 'No more matching drinks.' : 'Add recipes in Settings to begin.'}</p>}
         </div>
         {plan.drinks.length >= 100 && <p>Menu limit reached · 100 drinks</p>}

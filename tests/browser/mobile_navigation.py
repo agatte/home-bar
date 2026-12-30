@@ -10,6 +10,8 @@ recipes = [
     dict(
         id=i,
         ready=i <= 2,
+        availability="ready" if i <= 2 else "swap" if i == 3 else "missing",
+        reasons=[] if i <= 2 else ["Use rich syrup"] if i == 3 else ["Grapefruit not stocked"],
         name="Lemonade" if i == 1 else f"Grapefruit and honey fizz {i}",
         slug=f"fizz-{i}",
         category="mocktail",
@@ -38,6 +40,7 @@ data = dict(
     suggestions=[
         dict(
             recipe=r,
+            availability=r["availability"], reasons=r["reasons"],
             ingredient_names=["Lime"],
             shared_flavors=[],
             truly_missing_count=0,
@@ -50,6 +53,9 @@ data = dict(
 )
 
 
+pantry = {"items": [{"name": "Sugar", "enabled": False}]}
+
+
 def route(r):
     u = urlsplit(r.request.url)
     if u.hostname != "bar.test":
@@ -58,6 +64,10 @@ def route(r):
         return r.fulfill(path=dist / u.path[1:])
     if u.path.startswith("/api/") or u.path == "/health":
         value = data
+        if u.path == "/api/preferences/staples":
+            if r.request.method == "PUT":
+                pantry["items"][0]["enabled"] = "Sugar" in r.request.post_data_json
+            value = pantry
         if u.path.startswith("/api/recipes/fizz-"):
             value = recipes[0]
         if u.path.endswith("/similar"):
@@ -149,9 +159,19 @@ with sync_playwright() as pw:
         expect(p.locator(".menu-options label")).to_have_count(2)
         p.get_by_text("Customize menu").click()
         expect(p.locator(".menu-options input:checked")).to_have_count(2)
+        p.get_by_role("button", name="With swaps · 1").click()
+        expect(p.get_by_text("Use rich syrup")).to_be_visible()
+        p.locator(".menu-options input").check()
+        expect(p.get_by_text("Custom menu · 3")).to_be_visible()
         p.get_by_text("Clear selection").click()
         expect(p.get_by_role("button", name="Start Party")).to_be_disabled()
         p.get_by_text("Use ready drinks").click()
+        sugar = p.get_by_role("checkbox", name="Sugar", exact=True)
+        was_checked = sugar.is_checked()
+        with p.expect_request(lambda r: r.method == "PUT" and r.url.endswith("/staples")) as req:
+            sugar.press("Space")
+        assert req.value.post_data_json == ([] if was_checked else ["Sugar"])
+        expect(sugar).to_be_checked(checked=not was_checked)
         tip = p.get_by_label("Tip username")
         tip.fill("Example")
         with p.expect_request("**/api/party/venmo") as req:

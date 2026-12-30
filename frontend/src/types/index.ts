@@ -9,6 +9,7 @@ export interface Ingredient {
 }
 
 export interface Bottle {
+  staple?: boolean;
   id: number;
   name: string;
   ingredient_id: number;
@@ -74,7 +75,14 @@ export interface MissingIngredient {
   substitute_notes: string | null;
 }
 
+export type Readiness = 'ready' | 'swap' | 'review' | 'missing';
+export type MenuOption = Pick<Recipe, 'id' | 'name' | 'category'> & {
+  ready: boolean; availability: Readiness; reasons: string[];
+};
+
 export interface RecipeSuggestion {
+  availability: Readiness;
+  reasons: string[];
   shared_flavors: string[];
   ingredient_names: string[];
   rare_required_count: number;
@@ -92,6 +100,8 @@ export interface IngredientAvailability {
   bottles?: { id: number; name: string }[];
   required_ml?: number | null;
   short_ml?: number;
+  staple?: boolean;
+  adjusted?: boolean;
   ingredient_id: number;
   ingredient_name: string;
   status: 'have' | 'substitute' | 'missing' | 'optional' | 'rare' | 'ignored';

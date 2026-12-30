@@ -29,7 +29,7 @@ The database is `data/home_bar.db` inside each installation. A root-level databa
 
 ## Host with HomeHub
 
-1. For a quick party, open **Settings → Party Mode**. Review **Ready to make** and tap **Start Party**. Customize only if you want a different selection. For a planned event, choose **Host a party** or send the guest count from HomeHub Household. Adjust servings, check shopping, **Save plan** and then **Start this menu**. Saving alone leaves ordering closed.
+1. For a quick party, open **Settings → Party Mode**. Review **Ready to make** and tap **Start Party**. Use **Customize menu** to include adjusted swaps or drinks you have checked manually. Water and ice are automatic. Choose other basics under **Settings → Household staples**. For a planned event, choose **Host a party** or send the guest count from HomeHub Household. Adjust servings, check shopping, **Save plan** and then **Start this menu**. Saving alone leaves ordering closed.
 2. In the signed-in HomeHub dashboard, open Household → Home bar → Start Social & open bar. Check the result. Existing lighting rules and optional music mappings apply. Play a Sonos favorite explicitly if desired.
 3. Choose Invite guests via Wi-Fi. Have each guest scan the Wi-Fi code, then their own one-use invitation. Generate a new invitation for each phone. Keep the direct Home Bar link on the trusted network.
 4. Guests can order, track their drink, and use the existing music and lighting controls. End Party closes ordering. Use HomeHub to change modes or end guest access separately.

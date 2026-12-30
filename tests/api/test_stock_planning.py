@@ -78,7 +78,10 @@ async def test_small_pours_and_manual_refill(client, ingredient_tree):
             {"ingredient_id": ing, "amount": 1, "unit": "splash"},
         ],
     })
-    await client.post("/api/party/activate")
+    option = (await client.get("/api/party/options")).json()["recipes"][0]
+    assert option["availability"] == "review" and "Check quantity" in option["reasons"][0]
+    assert (await client.post("/api/party/activate")).status_code == 409
+    await client.post("/api/party/activate", json={"menu_recipe_ids": [recipe.json()["id"]]})
     for _ in range(2):
         await deliver(client, recipe.json()["id"])
     path = f"/api/bottles/{bid}"
@@ -101,3 +104,104 @@ async def test_similar_names_are_not_stock(client, ingredient_tree):
     line = (await client.get(url)).json()["ingredients"][0]
     assert line["status"] not in ("have", "substitute")
     assert not line["in_stock"]
+
+
+async def ingredient(client, name):
+    response = await client.post("/api/ingredients/", json={"name": name})
+    return response.json()["id"]
+
+
+async def drink(client, ids):
+    response = await client.post("/api/recipes/", json={
+        "name": "Test cup", "instructions": "Top with cold water.",
+        "ingredients": [{"ingredient_id": i, "amount": 1, "unit": "oz"} for i in ids],
+    })
+    return response.json()["id"]
+
+
+async def preview(client, rid):
+    return (await client.post("/api/party/plan/preview", json={
+        "name": "Test", "guests": 2, "rounds": 1, "drinks": [{"id": rid}],
+    })).json()
+
+
+async def test_staples_and_pantry(client):
+    water, hot, ice, sugar, lemon, fresh = [await ingredient(client, name) for name in
+        ("Water", "Hot Water", "Ice", "Sugar", "Lemon Juice", "Fresh Lemon Juice")]
+    await add_stock(client, "Legacy", hot, 1)
+    await add_stock(client, "Juice", fresh, 100)
+    assert (await client.get("/api/bottles/?low_stock=true")).json()["count"] == 0
+    assert (await client.get("/api/status")).json()["bar_summary"]["low_stock_count"] == 0
+    rid = await drink(client, [water, hot, ice, sugar, lemon])
+    path = "/api/preferences/staples"
+    assert (await client.put(path, json=["Tonic Water"])).status_code == 422
+    assert (await client.post("/api/party/activate")).status_code == 409
+    assert (await client.put(path, json=["Sugar"])).is_success
+    assert (await client.get(path)).json()["items"] == [{"name": "Sugar", "enabled": True}]
+    lines = (await client.get(f"/api/recipes/{rid}/availability")).json()["ingredients"]
+    assert all(i["status"] == "have" for i in lines)
+    assert {i["ingredient_name"] for i in lines if i["staple"]} == {"Water", "Cold Water", "Ice", "Sugar"}
+    report = await preview(client, rid)
+    assert not report["manual"] and [i["id"] for i in report["ingredients"]] == [lemon]
+    assert (await client.post("/api/party/activate")).is_success
+    await deliver(client, rid)
+    bottles = (await client.get("/api/bottles/")).json()["bottles"]
+    assert next(b for b in bottles if b["name"] == "Legacy")["remaining_ml"] is None
+    assert (await client.put(path, json=[])).is_success
+    assert (await client.get("/api/party/options")).json()["recipes"][0]["reasons"] == ["Sugar not stocked"]
+
+
+async def test_specialty_mixers_and_brand_aliases(client):
+    brand = await ingredient(client, "Bulleit Bourbon")
+    await add_stock(client, "House", brand, 100)
+    names = ["Bourbon Whiskey", "Soda Water", "Tonic Water", "Coconut Water", "Ice Cream"]
+    rid = await drink(client, [await ingredient(client, n) for n in names])
+    lines = (await client.get(f"/api/recipes/{rid}/availability")).json()["ingredients"]
+    assert [i["ingredient_name"] for i in lines if i["in_stock"]] == [names[0]]
+    assert not any(i["staple"] for i in lines)
+
+
+@pytest.mark.parametrize("reverse", [False, True])
+async def test_syrup_swap_across_service(client, reverse):
+    simple = await ingredient(client, "Simple Syrup")
+    rich = await ingredient(client, "Rich Simple Syrup")
+    target, source = (rich, simple) if reverse else (simple, rich)
+    expected = 29.5735295625 * (1.3562 if reverse else 1 / 1.3562)
+    await add_stock(client, "Syrup", source, 100, 100)
+    rid = await drink(client, [target])
+    option = (await client.get("/api/party/options")).json()["recipes"][0]
+    assert not option["ready"] and option["availability"] == "swap"
+    assert (await client.get("/api/status")).json()["bar_summary"]["makeable_count"] == 0
+    url = f"/api/recipes/{rid}/availability"
+    line = (await client.get(url + "?servings=2")).json()["ingredients"][0]
+    assert line["adjusted"] and line["required_ml"] == pytest.approx(expected * 2)
+    assert not (await client.get(url + "?servings=6")).json()["ingredients"][0]["adjusted"]
+    item = (await preview(client, rid))["ingredients"][0]
+    assert item["id"] == source and item["need"] == pytest.approx(expected * 2)
+    await client.post("/api/party/activate", json={"menu_recipe_ids": [rid]})
+    await deliver(client, rid)
+    remaining = (await client.get("/api/bottles/")).json()["bottles"][0]["remaining_ml"]
+    assert remaining == pytest.approx(100 - expected)
+
+
+async def test_lemonade_prefers_full_original_then_full_swap(client):
+    juice, fresh, simple, rich, hot = [await ingredient(client, name) for name in
+        ("Lemon Juice", "Fresh Lemon Juice", "Simple Syrup", "Rich Simple Syrup", "Hot Water")]
+    await add_stock(client, "Juice", fresh, 100)
+    await add_stock(client, "Regular", simple, 8)
+    await add_stock(client, "Rich", rich, 100)
+    rid = await drink(client, [juice, simple, hot])
+    assert (await client.get("/api/party/options")).json()["recipes"][0]["ready"]
+    assert (await client.get("/api/recipes/?makeable=true&strict=true")).json()["total"] == 1
+    assert (await client.get("/api/status")).json()["bar_summary"]["makeable_count"] == 1
+    report = await preview(client, rid)
+    assert {i["id"] for i in report["ingredients"]} == {juice, rich}
+    await client.post("/api/party/activate")
+    await deliver(client, rid)
+    option = (await client.get("/api/party/options")).json()["recipes"][0]
+    assert option["availability"] == "swap"
+    await deliver(client, rid)
+    stock = (await client.get("/api/bottles/")).json()["bottles"]
+    balances = {b["name"]: b["remaining_ml"] for b in stock}
+    assert balances["Regular"] == pytest.approx(40 - 29.5735295625)
+    assert balances["Rich"] == pytest.approx(500 - 29.5735295625 / 1.3562)

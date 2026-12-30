@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react';
 import { QRCodeSVG } from 'qrcode.react';
-import type { Recipe } from '../types';
+import type { MenuOption, Readiness } from '../types';
 import { Link, useOutletContext } from 'react-router-dom';
 import type { usePartyMode } from '../hooks/usePartyMode';
 import { useApi } from '../hooks/useApi';
@@ -11,7 +11,7 @@ import { hostingUrl } from '../lib/hosting';
 export default function Settings() {
   const party = useOutletContext<ReturnType<typeof usePartyMode>>();
   const { data: recipesData, error: menuError, refetch: refreshMenu } =
-    useApi<{ recipes: (Pick<Recipe, 'id' | 'name' | 'category'> & { ready: boolean })[] }>('/api/party/options');
+    useApi<{ recipes: MenuOption[] }>('/api/party/options');
   const { data: health } = useApi<{ local_ip: string; home_hub_available: boolean; controls_configured: boolean }>('/health');
   const allRecipes = recipesData?.recipes || [];
 
@@ -22,6 +22,8 @@ export default function Settings() {
   // Party controls
   const [partyName, setPartyName] = useState('');
   const [custom, setCustom] = useState<Set<number> | null>(null);
+  const [group, setGroup] = useState<Readiness>('ready');
+  const groups = { ready: 'Ready', swap: 'With swaps', review: 'Check first', missing: 'Missing' };
   const ready = allRecipes.filter(r => r.ready);
   const selectedRecipeIds = custom ?? new Set(ready.map(r => r.id));
   const [editedUsername, setVenmoUsername] = useState<string | null>(null);
@@ -88,7 +90,7 @@ export default function Settings() {
     setCustom(next);
   };
 
-  const visibleRecipes = (custom ? allRecipes : ready).filter(r =>
+  const visibleRecipes = allRecipes.filter(r => r.availability === group &&
     r.name.toLowerCase().includes(recipeFilter.trim().toLowerCase()));
   const url = new URL('/menu', window.location.origin);
   if (['localhost', '127.0.0.1', '[::1]'].includes(url.hostname) && health?.local_ip) {
@@ -228,10 +230,11 @@ export default function Settings() {
 
             <section className="quick-menu">
               <h3>{custom ? 'Custom menu' : 'Ready to make'} · {selectedRecipeIds.size}</h3>
-              <p>{custom ? 'Choose from all recipes. Check stock for drinks marked “Needs review”.'
+              <p>{custom ? 'Select drinks across groups. Only checked drinks go on the menu.'
                 : 'Cocktails and mocktails with ingredients for one serving each. We check stock again when you start.'}</p>
               <div className="flex items-center justify-between gap-3 flex-wrap">
                 <button className="bar-link" onClick={() => {
+                  if (custom) setGroup('ready');
                   setCustom(custom ? null : new Set(selectedRecipeIds));
                   setRecipeFilter('');
                 }}>{custom ? 'Use ready drinks' : 'Customize menu'}</button>
@@ -240,17 +243,24 @@ export default function Settings() {
               </div>
               {menuError ? <button role="alert" onClick={refreshMenu}>Menu unavailable. Retry</button>
                 : !recipesData ? <p>Checking stock…</p>
-                : !custom && !ready.length ? <p>No drinks ready. <Link className="bar-link" to="/inventory">Check My Bar →</Link></p>
                 : <>
+                  <div className="stock-groups" role="group" aria-label="Availability">
+                    {(Object.keys(groups) as Readiness[]).map(key =>
+                      <button key={key} aria-pressed={key === group} onClick={() => setGroup(key)}>
+                        {groups[key]} · {allRecipes.filter(r => r.availability === key).length}
+                      </button>)}
+                  </div>
+                  {!custom && group !== 'ready' && <p>These drinks are excluded. Choose Customize menu to add them.</p>}
+                  {!ready.length && group === 'ready' && <p>No drinks ready. <Link className="bar-link" to="/inventory">Check My Bar →</Link></p>}
                   <label className="bar-search">
                     <input type="search" aria-label="Filter recipes" placeholder="Find a drink" value={recipeFilter}
                       onChange={e => setRecipeFilter(e.target.value)} />
                   </label>
-                  <div className="menu-options">
+                  <div className="menu-options" key={group}>
                     {!visibleRecipes.length && <p>No matching drinks.</p>}
                     {visibleRecipes.map(r => <label key={r.id}>
                       {custom && <input type="checkbox" checked={selectedRecipeIds.has(r.id)} onChange={() => toggleRecipe(r.id)} />}
-                      <span>{r.name}<small>{r.category === 'mocktail' ? 'Mocktail' : 'Cocktail'}{!r.ready && ' · Needs review'}</small></span>
+                      <span>{r.name}<small>{r.category === 'mocktail' ? 'Mocktail' : 'Cocktail'}{r.reasons?.map((reason, i) => <small key={i}>{reason}</small>)}</small></span>
                     </label>)}
                   </div>
                 </>}
@@ -270,6 +280,8 @@ export default function Settings() {
 
       {/* PARTY HISTORY */}
       <PartyHistory key={party.session?.id ?? "closed"} />
+
+      <Pantry onChange={refreshMenu} />
 
       {/* VENMO */}
       <div className="glass-card p-4 sm:p-8 mb-6">
@@ -470,4 +482,39 @@ function PartyHistory() {
       </div>
     </div>
   );
+}
+
+
+function Pantry({ onChange }: { onChange: () => void }) {
+  const path = '/api/preferences/staples';
+  const { data, error, refetch, refreshing } = useApi<{ items: { name: string; enabled: boolean }[] }>(path);
+  const [saving, setSaving] = useState(false);
+  const [failed, setFailed] = useState(false);
+
+  async function toggle(name: string) {
+    if (!data) return;
+    setSaving(true);
+    setFailed(false);
+    try {
+      await api.put(path, data.items.filter(i => i.name === name ? !i.enabled : i.enabled).map(i => i.name));
+      refetch();
+      onChange();
+    } catch {
+      setFailed(true);
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return <section className="glass-card p-4 sm:p-8 mb-6">
+    <h2 className="text-xs uppercase tracking-[0.2em] text-[var(--text-muted)] mb-3">Household staples</h2>
+    <p className="text-sm mb-3">Plain water, hot or cold, and ice are always available. Check any pantry items you also keep on hand. Staples stay in recipes and skip stock deductions and shopping lists.</p>
+    {error ? <button className="bar-link" onClick={refetch}>Pantry unavailable · Retry</button> :
+      <div className="grid sm:grid-cols-2">{data?.items.map(item =>
+        <label key={item.name} className="flex gap-3 items-center min-h-11 cursor-pointer">
+          <input type="checkbox" className="size-5 accent-[var(--gold)]" checked={item.enabled}
+            disabled={saving || refreshing} onChange={() => toggle(item.name)} />{item.name}
+        </label>)}</div>}
+    {failed && <p role="alert">Couldn’t save pantry choices. Try again.</p>}
+  </section>;
 }

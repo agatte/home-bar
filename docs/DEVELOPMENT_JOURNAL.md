@@ -1,5 +1,11 @@
 # Development journal
 
+## 2026-12-30 · Household staples and party readiness
+
+- Corrected water labels on lemonade recipes, including older imports. Staples stay visible in prep and skip inventory deductions. Existing stock records stay intact.
+- Added pantry choices, specific ingredient matches, measured syrup swaps, ingredient explanations and host menu groups. HomeHub’s ready count follows the same one-serving rule.
+- Local checks passed with synthetic data. 221 Python tests, four Node tests, both linters, production build, Edge phone and desktop checks including keyboard pantry selection and custom swaps, and simulated HomeHub guest ordering through delivery and close. Live stock, real devices and deployment remain unverified for this change.
+
 ## 2026-12-30 · Phone feedback and inventory menus
 
 - The recipe page collapsed its stock summary between requests. Keep space for the summary and retain the ingredient layout during checks. Planning keeps the previous preview dimmed and inactive while recalculating.

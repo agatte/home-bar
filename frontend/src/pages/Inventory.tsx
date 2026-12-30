@@ -23,7 +23,7 @@ function flatten(nodes: Ingredient[], parents: string[] = []): Choice[] {
 }
 
 type Choice = { id: number; name: string; path: string; root: string; group: string };
-const isLow = (b: Bottle) => b.current_amount_pct <= b.low_stock_threshold;
+const isLow = (b: Bottle) => !b.staple && b.current_amount_pct <= b.low_stock_threshold;
 type Editor = { bottle?: Bottle; refill?: boolean };
 
 export default function Inventory() {
@@ -104,11 +104,11 @@ export default function Inventory() {
                 <small>{[b.brand, b.ingredient_name, garnish ? 'Garnish' : b.volume_ml + ' ml', '#' + b.id].filter(Boolean).join(' · ')}</small>
                 {item?.group === 'Fresh' && <small>Fresh</small>}
               </span>
-              <span className={'stock-level' + (isLow(b) ? ' low' : '')}>
+              {b.staple ? <strong className="stock-level">Staple</strong> : <span className={'stock-level' + (isLow(b) ? ' low' : '')}>
                 <strong>{pct === 0 ? 'Empty' : (isLow(b) ? 'Low · ' : '') + pct + '%'}</strong>
                 <span className="stock-track"><span style={{ width: pct + '%' }} /></span>
                 {!garnish && <small>≈ {Math.round(b.remaining_ml ?? pct * b.volume_ml / 100)} ml</small>}
-              </span>
+              </span>}
               <span aria-hidden="true">›</span>
             </button>;
           })}

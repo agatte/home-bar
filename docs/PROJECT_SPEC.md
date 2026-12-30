@@ -53,7 +53,9 @@ The standalone service runs on port 8001. HomeHub reads a summary and can reques
 - Seeded ingredients in a tree hierarchy (Spirits > Whiskey > Bourbon > Maker's Mark)
 - Parent matching: recipe calls for "Bourbon", any child bottle matches
 - Substitution pairs such as Campari and Aperol
-- Matching allows juice names with or without the Fresh prefix. Partial names and sibling bottles do not establish ownership. Generic alternatives and explicit substitutions require host review.
+- Plain water (including hot or cold water) and ice are always available. Settings → Household staples can also include sugar, brown sugar, honey and salt. Show amounts in recipes, preserve any existing records and skip staples for planning, shopping, low stock and deductions. Specialty mixers still need stock.
+- Use explicit brand-to-style matches, ingredient ancestry, equivalent juice names with or without Fresh and a short list of aliases. Never match partial names. Generic alternatives and flavor changes need review.
+- Prefer a full original pour. When it runs short, a complete measured 1:1 simple syrup pour can use 2:1 rich syrup at 1/1.3562 of its volume or the reverse at 1.3562, following [Difford’s sweetness comparison](https://www.diffordsguide.com/encyclopedia/3593/cocktails/2-to-1-rich-sugar-syrup-versus-1-to-1-simple-syrup). The ratio is approximate. Show the adjustment in prep, count the selected syrup in planning and deduct that pour on service.
 - Ingredient hierarchy seeded at startup
 
 ### Suggestion Engine ("What Can I Make?")
@@ -75,8 +77,8 @@ The standalone service runs on port 8001. HomeHub reads a summary and can reques
 - Host routes are `GET` and `PUT /api/party/plan`, `POST /api/party/plan/preview` and `POST /api/party/plan/start?version=…`. A stale version cannot save or start. Starting requires a saved menu and a closed bar. Start the menu before selecting Social to keep it curated. Editing the draft leaves a live menu intact. Settings retains the quick start flow.
 
 ### Guest Ordering (Party Mode)
-- Settings and HomeHub Social default to a snapshot of drinks that pass the strict Can Make test at activation. This includes mocktails and requires enough stock for one serving of each drink considered independently. Optional ingredients and garnishes are excluded. Manual quantities still require a host check. Stock is neither reserved nor continuously rechecked.
-- The host options endpoint marks ready recipes. Custom selection and saved plans can include other drinks. An empty selection, no eligible drinks on automatic start, or missing custom IDs leaves the bar closed. Both guest views and order creation honor the same selection. Existing sessions keep their original menu, including legacy unrestricted sessions.
+- Settings and HomeHub Social default to a snapshot of drinks that pass the strict Can Make test at activation. This includes mocktails and requires enough stock for one serving of each drink considered independently. Optional ingredients and garnishes are excluded. Required manual quantities go to Check first. Stock is neither reserved nor continuously rechecked.
+- The host options endpoint groups drinks into Ready, With swaps, Check first and Missing and gives reasons per ingredient. Only Ready counts in the HomeHub summary and automatic party menu. Custom selection and saved plans can include other drinks. An empty selection, no eligible drinks on automatic start, or missing custom IDs leaves the bar closed. Both guest views and order creation honor the same selection. Existing sessions keep their original menu, including legacy unrestricted sessions.
 - End Party shows a confirmation with the latest open ticket count. Confirmation closes all unfinished tickets. The host screen passes the displayed session ID for End Party and Last Call. The server rejects a different session under the lifecycle lock. Older callers without an ID retain their previous behavior.
 - Settings shows the saved tip handle even while closed. Closed menus and the HomeHub invitation projection omit its value.
 - Use HomeHub’s invitation and `/guest/bar` on isolated Wi-Fi. Music & lights stays in HomeHub. Returning to Bar restores the tab’s ticket through the gateway. The light menu uses local icons without fetching host photos.
@@ -85,7 +87,7 @@ The standalone service runs on port 8001. HomeHub reads a summary and can reques
 - Order queue: Pending → Making → Ready → Delivered with state machine
 - Guest status polls every five seconds. The host queue and Bartender poll every 2.5 seconds.
 - On delivery with stock deduction enabled, claim the order transition once and apply one serving in the same transaction. Reserve lines with fewer bottle choices first. Prefer exact matches, then descendants or equivalent juices, using lower bottle IDs first within each group. Split a pour across bottles if needed. Recipe details and Bartender show the matched bottles. A shortage uses up the available amount without taking stock below zero.
-- Use measurable recipe volumes for automatic deduction. Optional ingredients, garnishes, substitutions and units without a defined volume require manual adjustment if used. Batch previews calculate shortages without changing inventory.
+- Use measurable recipe volumes for automatic deduction. Optional ingredients, garnishes, unmeasured substitutions and units without a defined volume require manual adjustment if used. Batch previews calculate shortages without changing inventory.
 - Party analytics: drinks served, unique guests, most popular, peak hour
 - Party history with past session stats
 - QR code and copyable link based on the current origin. Guests need network access.
