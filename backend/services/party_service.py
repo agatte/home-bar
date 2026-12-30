@@ -80,8 +80,6 @@ async def activate(
     session: AsyncSession,
     name: Optional[str] = None,
     menu_recipe_ids: Optional[list[int]] = None,
-    *,
-    from_home_hub: bool = False,
 ) -> dict:
     """Activate party mode and create a new session."""
     # Check if already active
@@ -107,12 +105,7 @@ async def activate(
     await session.commit()
     logger.info(f"Party mode activated: session {party.id} ({party.name})")
 
-    # HomeHub already selected the atmosphere on a Social mode callback.
-    if not from_home_hub:
-        from backend.services import home_hub_service
-        asyncio.create_task(home_hub_service.play_playlist("Cocktail Hour", volume=35))
-        asyncio.create_task(home_hub_service.trigger_mode("social"))
-
+    # Only HomeHub selects Social and music. Never echo an activation back.
     return await get_current(session)
 
 

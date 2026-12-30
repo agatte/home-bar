@@ -43,6 +43,35 @@ async def test_guest_menu_and_ready_queue(client, sample_recipes):
     assert (await client.get("/api/orders")).json()["orders"][0]["status"] == "cancelled"
 
 
+async def test_invited_menu_and_ticket_projection(client, sample_recipes):
+    path = "/api/party/guest-menu"
+    closed = {"active": False, "session_id": None, "name": None, "last_call": False, "recipes": []}
+    assert (await client.get(path)).json() == closed
+    drink = sample_recipes["daiquiri"]
+    await client.post("/api/party/activate", json={"name": "Friday", "menu_recipe_ids": [drink.id]})
+    party = (await client.post("/api/party/activate")).json()["session"]
+    assert (await client.get(path)).json() == {
+        "active": True, "session_id": party["id"], "name": "Friday", "last_call": False,
+        "recipes": [{"id": drink.id, "name": drink.name, "category": drink.category,
+                     "glass_type": drink.glass_type}],
+    }
+    ticket = (await client.post("/api/orders", json={
+        "recipe_id": drink.id, "session_id": party["id"], "guest_name": "Lee", "notes": "Less ice",
+    })).json()
+    order_id = ticket["id"]
+    assert (await client.get(f"/api/orders/{order_id + 1}/progress")).status_code == 404
+    for status in ("pending", "making", "ready", "delivered"):
+        if status == "delivered":
+            await client.post(f"/api/orders/{order_id}/complete")
+        elif status != "pending":
+            await client.patch(f"/api/orders/{order_id}/status", json={"status": status})
+        assert (await client.get(f"/api/orders/{order_id}/progress")).json() == {
+            "id": order_id, "session_id": party["id"], "recipe_name": drink.name, "status": status,
+        }
+    await client.post("/api/party/deactivate")
+    assert (await client.get(path)).json() == closed
+
+
 async def test_last_call_only_once_and_cancelled_on_end(client, monkeypatch):
     waiting = asyncio.Event()
 

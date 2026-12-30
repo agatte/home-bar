@@ -30,7 +30,6 @@ async def activate_party(
             session,
             name=body.name if body else None,
             menu_recipe_ids=body.menu_recipe_ids if body else None,
-            from_home_hub=body is None,
         )
 
 
@@ -66,6 +65,25 @@ async def menu_options(session: AsyncSession = Depends(get_session)) -> dict:
     """Lightweight full catalogue for the host's menu picker."""
     rows = await session.execute(select(Recipe.id, Recipe.name, Recipe.category).order_by(Recipe.name))
     return {"recipes": [dict(row._mapping) for row in rows]}
+
+
+@router.get("/guest-menu")
+async def guest_menu(session: AsyncSession = Depends(get_session)) -> dict:
+    """One consistent menu for HomeHub, without host settings or order counts."""
+    async with party_service.lifecycle_lock:
+        current = await party_service.get_current(session)
+        party = current["session"] or {}
+        recipes = await party_service.get_party_menu(session) if party else []
+        return {
+            "active": current["active"],
+            "session_id": party.get("id"),
+            "name": party.get("name"),
+            "last_call": current.get("last_call", False),
+            "recipes": [
+                {key: recipe[key] for key in ("id", "name", "category", "glass_type")}
+                for recipe in recipes
+            ],
+        }
 
 
 @router.get("/menu")
