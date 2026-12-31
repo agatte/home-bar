@@ -1,5 +1,10 @@
 # Development journal
 
+## 2026-12-31 · Hosting dashboard and guest notices
+
+- Owner rehearsal confirmed Social lighting, invitation, guest ordering, ticket updates and cancellation. Some favorites failed to queue and another started silently.
+- Built the live dashboard, guest notices and volume-aware fade locally. Checked the isolated order lifecycle with HomeHub disabled and exercised the dashboard at 320, 390 and 1280 pixels with synthetic data. Physical playback, microphone and invitation checks remain for a coordinated release.
+
 ## 2026-12-31 · One hosting flow
 
 - Unified the closed-bar shortcuts at Host a party. New menus include ready drinks automatically. Reopening a saved menu keeps additions, exclusions and estimates. Refresh checks inventory without changing the selection.

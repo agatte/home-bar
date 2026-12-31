@@ -181,3 +181,39 @@ async def test_delivery_exactly_once(client, sample_recipes):
     assert (await client.post(path + "/complete?deduct_stock=true")).status_code == 200
     assert (await client.post(path + "/complete?deduct_stock=true")).status_code == 400
     assert (await client.get("/api/party/stats")).json()["total_orders"] == 1
+
+
+async def test_dashboard_guests_and_closure(client, stocked_drink, monkeypatch):
+    snapshot = AsyncMock(return_value={"mode": "social", "volume": 0})
+    monkeypatch.setattr(hub, "room_snapshot", snapshot)
+    assert (await client.get("/api/party/room")).json() == {}
+    snapshot.assert_not_awaited()
+    party = (await client.post("/api/party/activate")).json()["session"]
+    room = (await client.get("/api/party/room")).json()
+    assert room == {"mode": "social", "volume": 0, "session_id": party["id"]}
+    for name in ("Lee", "LEE", "Sam"):
+        ticket = (await client.post("/api/orders", json={"guest_name": name, "recipe_id": stocked_drink})).json()
+    state = (await client.get("/api/party")).json()["session"]
+    assert state["ordering_guests"] == 2 and state["order_counts"]["pending"] == 3
+    await client.patch(f"/api/orders/{ticket['id']}/status", json={"status": "cancelled"})
+    assert (await client.get("/api/party")).json()["session"]["ordering_guests"] == 1
+    await client.post("/api/party/deactivate")
+    assert (await client.get("/api/party/room")).json() == {}
+    snapshot.assert_awaited_once()
+
+
+async def test_last_call_never_raises_zero_or_overrides_a_manual_change(monkeypatch):
+    monkeypatch.setattr(settings, "HOME_HUB_URL", "http://example.invalid")
+    monkeypatch.setattr(settings, "HOME_HUB_API_KEY", SecretStr("fixture"))
+    monkeypatch.setattr(hub, "_post", AsyncMock(return_value=True))
+    monkeypatch.setattr(hub.asyncio, "sleep", AsyncMock())
+    volume = AsyncMock(return_value=True)
+    monkeypatch.setattr(hub, "set_volume", volume)
+    monkeypatch.setattr(hub, "room_snapshot", AsyncMock(return_value={"volume": 0}))
+    await hub.run_last_call()
+    volume.assert_not_called()
+    monkeypatch.setattr(hub, "room_snapshot", AsyncMock(side_effect=[
+        {"volume": 15}, {"volume": 15}, {"volume": 4},
+    ]))
+    await hub.run_last_call()
+    volume.assert_awaited_once_with(14)

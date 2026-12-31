@@ -48,6 +48,31 @@ async def _post(path: str, json: dict | None = None) -> bool:
     return False
 
 
+async def room_snapshot() -> dict:
+    """Project only guest-safe room fields. No credentials or device identifiers."""
+    if not settings.HOME_HUB_URL:
+        return {}
+    try:
+        async with httpx.AsyncClient(timeout=4, trust_env=False, follow_redirects=False) as client:
+            response = await client.get(settings.HOME_HUB_URL.rstrip("/") + "/api/guest/state")
+            response.raise_for_status()
+            data = response.json()
+        lights = data.get("lights")
+        music = data.get("sonos") or {}
+        volume = music.get("volume")
+        return {
+            "mode": data.get("mode") if isinstance(data.get("mode"), str) else None,
+            "lights_on": sum(light.get("on") is True for light in lights) if lights else None,
+            "state": music.get("state") if isinstance(music.get("state"), str) else None,
+            "track": music.get("track") if isinstance(music.get("track"), str) else None,
+            "artist": music.get("artist") if isinstance(music.get("artist"), str) else None,
+            "volume": volume if type(volume) is int and 0 <= volume <= 100 else None,
+            "muted": music.get("mute") is True,
+        }
+    except (httpx.HTTPError, ValueError, TypeError, AttributeError):
+        return {}
+
+
 async def set_cocktail_lights(hex_color: str, brightness: int = 180) -> bool:
     """Set all Hue lights to a cocktail's color."""
     if not hex_color or not settings.HOME_HUB_URL:
@@ -104,7 +129,8 @@ async def run_last_call(duration_minutes: int = 15) -> None:
     steps = 15
     step_duration = (duration_minutes * 60) / steps
     start_brightness = 180
-    start_volume = 35
+    start_volume = (await room_snapshot()).get("volume")
+    previous_volume = start_volume
 
     logger.info("Last call started — %d minute fade", duration_minutes)
 
@@ -123,8 +149,14 @@ async def run_last_call(duration_minutes: int = 15) -> None:
         })
 
         # Fade volume
-        new_vol = int(start_volume * (1 - progress))
-        await set_volume(max(0, new_vol))
+        if previous_volume:
+            observed = await room_snapshot()
+            if observed.get("volume") != previous_volume or observed.get("muted"):
+                previous_volume = None  # Respect manual changes and unavailable state.
+            else:
+                previous_volume = int(start_volume * (1 - progress))
+                if not await set_volume(previous_volume):
+                    previous_volume = None
 
         await asyncio.sleep(max(0, start + (step + 1) * step_duration - loop.time()))
 
@@ -135,6 +167,5 @@ async def run_last_call(duration_minutes: int = 15) -> None:
         "ct": 500,  # Very warm
         "transitiontime": 30,
     })
-    await set_volume(0)
 
-    logger.info("Last call complete — lights dimmed, volume off")
+    logger.info("Last call complete — fade finished")

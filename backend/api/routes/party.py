@@ -108,6 +108,14 @@ async def get_history(session: AsyncSession = Depends(get_session)) -> dict:
     return {"sessions": sessions, "count": len(sessions)}
 
 
+@router.get("/room")
+async def room_status(session: AsyncSession = Depends(get_session)) -> dict:
+    current = await party_service.get_current(session)
+    if not current["active"]:
+        return {}
+    return {"session_id": current["session"]["id"], **await home_hub_service.room_snapshot()}
+
+
 @router.get("/stats")
 async def get_live_stats(session: AsyncSession = Depends(get_session)) -> dict:
     """Get live analytics for current party session."""

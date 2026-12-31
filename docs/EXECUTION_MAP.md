@@ -2,6 +2,10 @@
 
 Use the [spec](PROJECT_SPEC.md) for behavior and the [journal](DEVELOPMENT_JOURNAL.md) for evidence. These recommendations do not authorize deployment or device changes.
 
+## Hosting verification
+
+The dashboard and corresponding Household music and guest updates are local. After release, verify a fresh invitation through Last Call and closure on both menu and ticket views. Test a known playable favorite at zero, mute and a quiet positive level. Check manual override during the optional Household mic check.
+
 ## Released design and review order
 
 The owner selected the [combined design](design/combined.html). The [design roadmap](DESIGN_ROADMAP.md) describes each phase and its acceptance checks.

@@ -4,6 +4,10 @@ These are proposals. The [execution map](EXECUTION_MAP.md) tracks priorities, in
 
 ---
 
+## Room sound follow-up
+
+The dashboard and bounded Household mic check are in local testing. Compare device placement and speaker spill before considering continuous adjustment. The one-shot check measures overall sound and cannot distinguish music from conversation.
+
 ## Large Changes
 
 ### 1. Bar Economics Dashboard

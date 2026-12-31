@@ -1,4 +1,5 @@
-import { useRef, useState } from 'react';
+import { useState } from 'react';
+import PartyClosing from '../components/PartyClosing';
 import InstallCard from '../components/InstallCard';
 import { QRCodeSVG } from 'qrcode.react';
 import { Link, useOutletContext } from 'react-router-dom';
@@ -17,15 +18,9 @@ export default function Settings() {
   // Party controls
   const [editedUsername, setVenmoUsername] = useState<string | null>(null);
   const venmoUsername = editedUsername ?? party.venmo_username ?? '';
-  const [actionError, setActionError] = useState('');
   const [tipMessage, setTipMessage] = useState('');
   const [savingTip, setSavingTip] = useState(false);
   const [copyMessage, setCopyMessage] = useState('');
-  const endDialog = useRef<HTMLDialogElement>(null);
-  const counts = party.session?.order_counts;
-  const open = (counts?.pending ?? 0) + (counts?.making ?? 0) + (counts?.ready ?? 0);
-  const [activating, setActivating] = useState(false);
-
   const handleSeed = async () => {
     setImporting(true); setImportError(''); setImportStats(null);
     try {
@@ -33,19 +28,6 @@ export default function Settings() {
       setImportStats(stats);
     } catch (err) { setImportError(err instanceof Error ? err.message : 'Import failed'); }
     setImporting(false);
-  };
-
-  const partyAction = async (action: string, body?: unknown) => {
-    setActivating(true);
-    setActionError('');
-    try {
-      await api.post(`/api/party/${action}`, body);
-    } catch (err) {
-      setActionError(err instanceof Error ? err.message : 'Could not update party');
-    } finally {
-      party.refetch();
-      setActivating(false);
-    }
   };
 
   const handleVenmoSave = async () => {
@@ -99,7 +81,7 @@ export default function Settings() {
           Orders and timers work independently of HomeHub.
         </p>}
 
-        {actionError && <p role="alert" className="mb-3 text-red-300">{actionError}</p>}
+
         {party.loading ? <p>Checking party status…</p> : party.error ?
           <button onClick={party.refetch}>Party status unavailable. Retry</button> : party.active ? (
           <div>
@@ -109,6 +91,7 @@ export default function Settings() {
               <span className="text-[var(--text-muted)] text-sm ml-2">{party.session?.name}</span>
             </div>
 
+            <Link className="bar-link" to="/plan">Hosting dashboard →</Link>
             <Link className="bar-link mb-3" to="/menu" target="_blank" rel="noreferrer">
               Preview guest menu{party.session?.menu_recipe_ids ? ' · ' + party.session.menu_recipe_ids.length + ' drinks' : ''} ↗
             </Link>
@@ -154,32 +137,7 @@ export default function Settings() {
               </div>
             </div>
 
-            <div className="flex gap-3">
-              <button
-                disabled={activating || party.refreshing || party.last_call} onClick={() => partyAction('last-call?session_id=' + party.session?.id)}
-                className="flex-1 py-3 rounded-xl text-sm font-medium cursor-pointer transition-all border"
-                style={{ borderColor: 'var(--gold-border)', color: 'var(--gold)', background: 'var(--gold-dim)' }}
-              >
-                {party.last_call ? 'Last Call in progress' : 'Last Call (15 min)'}
-              </button>
-              <button
-                disabled={activating || party.refreshing} onClick={() => endDialog.current?.showModal()}
-                className="flex-1 py-3 rounded-xl text-sm font-medium cursor-pointer transition-all border"
-                style={{ borderColor: '#ef444440', color: '#ef4444', background: 'rgba(239,68,68,0.05)' }}
-              >
-                End Party
-              </button>
-              <dialog key={party.session?.id} ref={endDialog} className="cancel-dialog" aria-labelledby="end-title">
-                <h2 id="end-title">End {party.session?.name}?</h2>
-                <p>{open} open {open === 1 ? 'ticket' : 'tickets'}. Ending the party cancels all unfinished orders, including any that arrive now.</p>
-                <p>Music and Social stay under HomeHub control.</p>
-                <button className="bar-btn primary" onClick={() => endDialog.current?.close()}>Keep party open</button>
-                <button className="cancel-ticket" disabled={activating || party.refreshing} onClick={() => {
-                  endDialog.current?.close();
-                  void partyAction('deactivate?session_id=' + party.session?.id);
-                }}>End party and close orders</button>
-              </dialog>
-            </div>
+            <PartyClosing party={party} />
           </div>
         ) : (
           <Link className="bar-btn primary" to="/plan">Host a party →</Link>
