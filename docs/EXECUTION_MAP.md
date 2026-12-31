@@ -11,7 +11,7 @@ The owner selected the [combined design](design/combined.html). The [design road
 3. Review the flavor search, favorite-based recommendations, photo gallery and saved shopping list on both layouts.
 4. Review the queue and Bartender on a phone and desktop. Verify handoffs and timer audibility in the room after release.
 5. Review both guest menus. Verify ticket privacy with two physical phones and a fresh HomeHub invitation.
-6. Review the saved party plan across devices. Verify measured shortages against actual bottles and check the curated menu after starting Social. The Household planner link appears once HomeHub refreshes the updated bar status.
+6. Rehearse Host a party across devices. Check the automatic menu, add an unavailable drink, confirm suggested packages and save for later. Update stock, refresh the plan, review and open ordering before Social. Verify measured shortages against actual bottles and check the curated menu after starting Social. The Household planner link appears once HomeHub refreshes the updated bar status.
 
 ## Checks for the current release
 

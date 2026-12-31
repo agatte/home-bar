@@ -47,11 +47,14 @@ Home Bar stays on the home network. Its icon opens Discover directly. The server
 
 In **My Bar → Add item**, use **On hand** for basics like sugar when the exact amount does not matter. For fruit, choose **Count**. Weight uses grams and liquids use milliliters. Existing entries keep their old measurements until edited. If a tracked ingredient is also checked in **Settings → Household staples**, uncheck it there to enable deductions.
 
-**Party Mode → Almost ready** lists drinks missing one ingredient. **Discover → Shopping list** ranks those ingredients by how many recipes they could unlock. Review alternatives before adding them to a custom menu.
+**Host a party → Almost ready** lists drinks missing one ingredient. **Discover → Shopping list** ranks those ingredients by how many recipes they could unlock. Review alternatives before adding them to a custom menu.
 
 ## Host with HomeHub
 
-1. For a quick party, open **Settings → Party Mode**. Review **Ready to make** and tap **Start Party**. Use **Customize menu** to include adjusted swaps or drinks you have checked manually. Water and ice are automatic. Choose other basics under **Settings → Household staples**. For a planned event, choose **Host a party** or send the guest count from HomeHub Household. Adjust servings, check shopping, **Save plan** and then **Start this menu**. Saving alone leaves ordering closed.
+1. Open **Host a party** from the header, Discover or Settings → Party Mode. New parties start with your ready cocktails and mocktails. A saved party reopens with your choices. **New party** starts over without replacing the saved plan until you save or start.
+   - Choose a name and headcount or bring the count over from HomeHub. Add drinks from **Almost ready** or **Browse all recipes**. The shopping list checks one serving of each. Turn on **Estimate supplies** to adjust the expected mix. Check package suggestions against the store’s sizes.
+   - **Save for later** keeps one plan across your devices and leaves ordering closed. After shopping, update My Bar and choose **Refresh from inventory**. To include newly ready drinks choose **Select all ready**.
+   - When ready, choose **Start party**, review the stock check and confirm opening. This also saves the plan. Any selected drinks with missing ingredients will be visible to guests if you include them.
 2. In the signed-in HomeHub dashboard, open Household → Home bar → Start Social & open bar. Check the result. Existing lighting rules and optional music mappings apply. Play a Sonos favorite explicitly if desired.
 3. Choose Invite guests via Wi-Fi. Have each guest scan the Wi-Fi code, then their own one-use invitation. Generate a new invitation for each phone. Keep the direct Home Bar link on the trusted network.
 4. Guests can order, track their drink, and use the existing music and lighting controls. End Party closes ordering. Use HomeHub to change modes or end guest access separately.

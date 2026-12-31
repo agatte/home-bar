@@ -13,8 +13,9 @@ class PartyPlan(BaseModel):
     version: int = Field(default=0, ge=0)
     name: str = Field(default="", max_length=80)
     guests: int = Field(ge=1, le=500)
-    rounds: int = Field(ge=1, le=20)
-    drinks: list[PlannedDrink] = Field(min_length=1, max_length=100)
+    estimate: bool = True  # Existing saved plans used guest estimates.
+    rounds: int = Field(default=2, ge=1, le=20)
+    drinks: list[PlannedDrink] = Field(min_length=1, max_length=1000)
 
     @model_validator(mode="after")
     def unique_drinks(self):

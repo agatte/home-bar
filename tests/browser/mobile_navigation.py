@@ -65,6 +65,15 @@ def route(r):
         return r.fulfill(path=dist / u.path[1:])
     if u.path.startswith("/api/") or u.path == "/health":
         value = data
+        if u.path == "/api/party/plan/preview":
+            drinks = r.request.post_data_json["drinks"]
+            value = dict(servings={d["id"]: 1 for d in drinks}, total=len(drinks),
+                         manual=[], incomplete=[], ingredients=[dict(
+                             id=10, name="Grapefruit juice", need=80, short=80, unit="ml",
+                             package={"size": 500, "count": 1}, drinks=[recipes[3]["name"]]
+                         )] if any(d["id"] == 4 for d in drinks) else [])
+        if u.path == "/api/party/plan" and r.request.method == "PUT":
+            value = data["plan"] = dict(r.request.post_data_json, version=1)
         if u.path == "/api/preferences/staples":
             if r.request.method == "PUT":
                 pantry["items"][0]["enabled"] = "Sugar" in r.request.post_data_json
@@ -150,27 +159,36 @@ with sync_playwright() as pw:
     )
     for width in (320, 390, 1366):
         p.set_viewport_size(dict(width=width, height=740))
-        p.goto("http://bar.test/plan")
-        p.get_by_label("Party name").press("Enter")
-        for label in ["Guests", "Drinks per guest", "Find drinks"]:
-            expect(p.get_by_label(label, exact=True)).to_be_focused()
-            if label != "Find drinks":
-                p.keyboard.press("Enter")
+        data["plan"] = None
         p.goto("http://bar.test/settings")
-        expect(p.locator(".menu-options label")).to_have_count(2)
-        p.get_by_role("button", name="Almost ready · 1").click()
-        expect(p.locator(".menu-options label")).to_have_count(1)
-        expect(p.get_by_text("Grapefruit not stocked")).to_be_visible()
-        p.get_by_role("button", name="Ready · 2", exact=True).click()
-        p.get_by_text("Customize menu").click()
-        expect(p.locator(".menu-options input:checked")).to_have_count(2)
-        p.get_by_role("button", name="With swaps · 1").click()
+        p.locator(".bar-settings").get_by_text("Host a party").click()
+        p.get_by_label("Party name").press("Enter")
+        expect(p.get_by_label("Guests", exact=True)).to_be_focused()
+        expect(p.locator(".plan-drink")).to_have_count(2)
+        expect(p.get_by_label("Drinks per guest")).to_have_count(0)
+        p.get_by_text("Deselect all").click()
+        expect(p.get_by_role("button", name="Start party")).to_be_disabled()
+        p.get_by_text("Select all ready (2)").click()
+        p.get_by_text("Almost ready · 1").click()
+        expect(p.get_by_text("Grapefruit not stocked").first).to_be_visible()
+        p.get_by_role("button", name="Add Grapefruit and honey fizz 4", exact=True).click()
+        expect(p.get_by_text("1 × 500 ml bottle")).to_be_visible()
+        p.get_by_text("Browse all recipes").click()
         expect(p.get_by_text("Use rich syrup")).to_be_visible()
-        p.locator(".menu-options input").check()
-        expect(p.get_by_text("Custom menu · 3")).to_be_visible()
-        p.get_by_text("Clear selection").click()
-        expect(p.get_by_role("button", name="Start Party")).to_be_disabled()
-        p.get_by_text("Use ready drinks").click()
+        p.get_by_label("Estimate supplies").check()
+        p.get_by_label("Lemonade servings").fill("5")
+        p.get_by_text("Save for later").click()
+        expect(p.get_by_text("Party saved")).to_be_visible()
+        assert data["plan"]["drinks"][0]["servings"] == 5
+        p.reload()
+        p.get_by_text("Refresh from inventory").click()
+        expect(p.locator(".plan-drink")).to_have_count(3)
+        expect(p.get_by_label("Lemonade servings")).to_have_value("5")
+        assert p.evaluate("document.body.scrollWidth <= innerWidth")
+        p.get_by_role("button", name="Start party").click()
+        expect(p.get_by_text("Include missing drinks and open")).to_be_enabled()
+        p.get_by_text("Back to plan").click()
+        p.goto("http://bar.test/settings")
         sugar = p.get_by_role("checkbox", name="Sugar", exact=True)
         was_checked = sugar.is_checked()
         with p.expect_request(lambda r: r.method == "PUT" and r.url.endswith("/staples")) as req:

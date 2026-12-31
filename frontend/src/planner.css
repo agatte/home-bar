@@ -7,43 +7,59 @@
 .planner small {display:block;font-weight:400;font-size:13px}
 .planner em {color:var(--gold);font-style:normal}
 .plan-card {background:var(--bg-surface);border:1px solid var(--border-subtle);border-radius:20px;padding:clamp(16px,2.2vw,28px);min-width:0;display:grid;gap:12px;align-content:start;grid-template-columns:minmax(0,1fr)}
-.plan-grid {display:grid;grid-template-columns:1.1fr 1fr;gap:18px;align-items:start}
-.plan-basics {grid-template-columns:2fr 1fr 1fr 1fr;align-items:center}
+.plan-grid {display:grid;grid-template-columns:minmax(0,1.12fr) minmax(0,1fr);gap:18px;align-items:start}
+.plan-basics {grid-template-columns:minmax(0,2fr) minmax(96px,1fr) auto;align-items:end}
 .plan-basics label {display:grid;gap:6px;font-size:14px;font-weight:600;min-width:0}
-.plan-basics b {font:26px Georgia,serif;color:var(--gold)}
-.planner input {display:block;width:100%;min-width:0;color:var(--text-primary);background:var(--bg-base);border:1px solid var(--border);border-radius:11px;min-height:46px;padding:9px 12px;font-size:16px;font-weight:400}
+.planner input:not([type=checkbox]) {display:block;width:100%;min-width:0;color:var(--text-primary);background:var(--bg-base);border:1px solid var(--border);border-radius:11px;min-height:46px;padding:9px 12px;font-size:16px;font-weight:400}
 .planner input::placeholder {color:var(--text-muted)}
-.planner :is(input,a,button):focus-visible {outline:2px solid var(--gold);outline-offset:2px}
+.planner :is(input,a,button,summary):focus-visible {outline:2px solid var(--gold);outline-offset:2px}
 .plan-drink,.plan-find,.plan-row,.planner footer,.plan-choices button {display:flex;gap:12px;align-items:center;justify-content:space-between}
 .plan-drink,.supply {border-top:1px solid var(--border-subtle);padding-top:10px}
 .plan-drink div {flex:1;min-width:0}
-.plan-drink input {width:86px}
 .plan-find button {flex:none}
-.plan-jump {display:none}
-.plan-drink button {font-size:23px;color:var(--text-muted);width:44px;height:44px}
-.plan-choices {max-height:290px;overflow:auto;scrollbar-color:var(--border) transparent}
+.plan-drink button {font-size:23px;color:var(--text-muted);min-width:44px;height:44px}
 .plan-choices button {width:100%;padding:9px 12px;text-align:left;border-bottom:1px solid var(--border-subtle)}
 .plan-choices button:hover,.plan-find [aria-pressed=true] {background:var(--gold-dim);color:var(--gold)}
 .plan-choices em {font-size:22px}
 .plan-total {color:var(--mint);padding:12px;background:#a4dec011;border-radius:10px;font-weight:600}
-.planner section h3 {margin-top:12px}
 .plan-row {flex-wrap:wrap}
 .planner .supply {flex-wrap:nowrap}
 .plan-report {display:grid;gap:12px;grid-template-columns:minmax(0,1fr)}
 .plan-report[aria-busy=true] {opacity:.55}
 .planner .supply :is(b,button),.planner footer button {flex:none}
 .planner [role=alert] {color:#ffbbaa}
+.planner {overflow-wrap:anywhere}
+.planner fieldset {margin:0}
+.plan-side {display:grid;gap:18px;min-width:0;grid-template-columns:minmax(0,1fr)}
+.planner summary {cursor:pointer;color:var(--gold);padding:12px 0;min-height:46px;border-top:1px solid var(--border-subtle)}
+.planner .stocked,.planner [role=status]:not(.check) {color:var(--mint)}
+.planner .check {color:var(--gold)}
+.planner .estimate {font:24px Georgia,serif;display:flex;align-items:center;gap:12px;min-height:44px;cursor:pointer}
+.planner .estimate input {appearance:none;border-radius:20px;background:var(--bg-base);border:1px solid var(--border);width:42px;height:26px;padding:3px;flex:none;cursor:pointer}
+.planner .estimate input::before {content:"";display:block;border-radius:50%;width:18px;height:18px;background:var(--text-muted)}
+.planner .estimate input:checked {background:var(--gold)}
+.planner .estimate input:checked::before {background:var(--bg-base);transform:translateX(16px)}
+.planner .portion {display:grid;align-items:center;gap:10px;grid-template-columns:minmax(0,1fr) 92px}
+.plan-actions {display:flex;gap:10px;flex:none}
+.planner footer {flex-wrap:wrap}
+.planner footer>div:first-child {flex:1 1 300px}
+.planner .bar-link {min-height:44px}
+.planner .plan-drink h3 {line-height:1.2;margin-bottom:5px}
+.planner .plan-find {margin:4px 0 12px}
+.planner .supply {padding-block:12px}
+.planner .supply div {min-width:0}
+.planner .cancel-dialog button+button {margin-top:10px}
+.planner .cancel-dialog .bar-btn {white-space:normal;height:auto}
 @media(max-width:780px){
-  .plan-jump {display:flex}
   .plan-grid {grid-template-columns:minmax(0,1fr)}
-  .plan-basics {grid-template-columns:1fr 1fr}
-  .plan-basics label:first-child,.plan-basics div {grid-column:1/-1}
-  .plan-basics div {display:flex;align-items:center;justify-content:space-between}
+  .plan-basics {grid-template-columns:1fr auto}
+  .plan-basics label:first-child {grid-column:1/-1}
+  .plan-actions {display:grid;grid-template-columns:1fr 1fr}
+  .planner .plan-actions button {padding-inline:6px;white-space:normal}
   .planner header {background-size:98px,cover;background-position:right -14px top -10px,center;padding:20px}
   .planner header p {max-width:80%}
   .planner header .bar-label {font-size:10px;letter-spacing:1px}
   .planner footer {display:grid}
-  .plan-choices {max-height:214px}
   .planner h2 {font-size:25px}
   .planner .plan-find {gap:6px}
   .plan-drink {gap:6px}

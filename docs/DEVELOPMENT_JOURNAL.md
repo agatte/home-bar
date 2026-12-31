@@ -1,5 +1,12 @@
 # Development journal
 
+## 2026-12-31 · One hosting flow
+
+- Unified the closed-bar shortcuts at Host a party. New menus include ready drinks automatically. Reopening a saved menu keeps additions, exclusions and estimates. Refresh checks inventory without changing the selection.
+- Added optional guest estimates, recipe names on shopping items, suggested whole packages and a review before opening orders. Exact shortages and deductions use existing inventory math. The start confirmation saves the current plan before opening. HomeHub Social remains separate.
+- Verified 235 backend tests including offline planned service through delivery and closing, four timer tests, lint, build and synthetic Edge flows at phone and desktop widths. Updated browser coverage for the shared planner, saved estimates and pre-opening review.
+- Local changes only. After release, repeat the rehearsal with actual inventory, two devices and a fresh HomeHub guest invitation.
+
 ## 2026-12-31 · Installable Home Bar
 
 - Owner confirmed sugar, bananas and Party Mode on the previous release. Added a standalone app identity, local icons, installation help and a Discover launch page. Replaced remote font loading with the local fallback stack.

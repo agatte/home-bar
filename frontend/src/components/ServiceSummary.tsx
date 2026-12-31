@@ -15,8 +15,8 @@ export default function ServiceSummary() {
       {party.loading ? 'Checking party status…' : party.error ?
         <button onClick={party.refetch}>Party status unavailable · Retry</button> : <>
           <h2>Hosting tonight?</h2>
-          <p>Choose drinks here, then invite guests through HomeHub.</p>
-          <Link className="bar-btn primary" to="/plan">Plan a party →</Link>
+          <p>Review your menu, then invite guests through HomeHub.</p>
+          <Link className="bar-btn primary" to="/plan">Host a party →</Link>
         </>}
     </aside>
   );

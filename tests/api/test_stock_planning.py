@@ -230,7 +230,10 @@ async def test_solid_stock_and_always_available(client):
                         {"ingredient_id": sugar, "amount": 1, "unit": "tsp"}],
     })).json()["id"]
     report = await preview(client, rid)
-    assert report["ingredients"] == [{"name": "Banana", "id": banana, "unit": "count", "need": 4, "short": 1}]
+    item, = report["ingredients"]
+    assert item == {"name": "Banana", "id": banana, "unit": "count", "need": 4, "short": 1,
+                    "package": {"size": 1, "count": 1}, "drinks": item["drinks"]}
+    assert len(item["drinks"]) == 1
     assert (await client.post("/api/party/activate")).is_success
     await deliver(client, rid)
     assert (await client.get(base + str(bid))).json()["quantity"] == 1
