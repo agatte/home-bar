@@ -28,7 +28,7 @@ Borrow **Field Notes** search and list layout for browsing. Use **Counter** meas
 
 Each phase ends with a usable workflow. Review one phase before moving to the next.
 
-1. **Design and navigation · released.** Review the route from Discover to a recipe and back on phone and desktop. Check the bottom navigation, search, list position, illustrated fallback and active order counts. My Bar and Settings stay accessible alongside the three prototype screens. Host a party opens the existing setup in Settings. Bartender keeps its focused workspace and timers. HomeHub controls invitations, lighting, Social and music.
+1. **Design and navigation · released.** Review the route from Discover to a recipe and back on phone and desktop. Check the bottom navigation, search, list position, illustrated fallback and active order counts. My Bar and Settings stay accessible alongside the three prototype screens. Host a party opens the planner. While the bar is open the status link returns to hosting. Bartender keeps its focused workspace and timers. HomeHub controls invitations, lighting, Social and music.
 2. **Inventory and availability · released.** Review My Bar on desktop and mobile. Add two bottles for the same ingredient, change their low-stock alerts and refill one. Compare a single serving with a larger batch and check the bottle names, shortage and optional swaps. Fresh and garnish filters support a manual check. See the [stock rules](PROJECT_SPEC.md#inventory-management) before the first deployment.
 3. **Recipes and discovery · released.** Star a favorite, look for another ready drink with similar flavors and try Surprise me with Zero proof selected. Switch between compact rows and Gallery. Open a recipe, adjust servings and save a missing ingredient. Check it off under Discover → Shopping list. See [the spec](PROJECT_SPEC.md#cocktail-recipes) for photo coverage and recommendation rules.
 4. **Bartender workflow · released.** Open a ticket, start a timer, switch orders and return. Check ready drinks before serving, then verify stock. A simulated gathering covered multiple orders and interruptions. Observe the phone controls and audible alerts during a small gathering before further changes.
@@ -45,3 +45,19 @@ Each phase ends with a usable workflow. Review one phase before moving to the ne
 The six-phase redesign passed server verification. Initial owner testing covered design and navigation, My Bar, Recipes and Discover. Party planning, queue and Bartender, guest access, room controls and the full party rehearsal still need real-world checks. See the [execution map](EXECUTION_MAP.md).
 
 Keep unselected ideas in [Future development](FUTURE_DEVELOPMENT.md). Record approved behavior in the [spec](PROJECT_SPEC.md) and completed outcomes in the [journal](DEVELOPMENT_JOURNAL.md).
+
+
+## Desktop and phone review · December 31
+
+| Area | Finding and change |
+| --- | --- |
+| Discover and Recipes | Preserved search, filters and list position on return. Unified small section headings across recipe details and Settings. |
+| My Bar | Corrected singular counts and replaced the empty low-stock action with a status. Checked the editor in portrait and landscape. |
+| Planning and hosting | Prevented failed status checks from opening a misleading draft. Made the mobile invitation action a full row and removed it when status is stale. |
+| Invitations | The old link landed partway down Household. A direct Home Bar visit now opens the Wi-Fi panel and requests a single guest invitation. The Wi-Fi code can appear while the app code loads. |
+| Settings | Separated HomeHub invitations from the direct menu for trusted devices. The latter is collapsed by default. |
+| Bartender and queue | Added a return to hosting at phone widths and a direct route from an empty queue to party management. |
+| Trusted guest menu | Last Call points guests with an open order to pickup. A first visit before opening no longer implies an order was cancelled. |
+| Keyboard navigation | Added a skip link, focus return after QR dismissal and tab navigation within the dialog. Unknown host routes return to Discover. |
+
+Checked with isolated records and simulated services. The installed phone app, real QR scans and a multi-guest event remain physical checks. See the [execution map](EXECUTION_MAP.md) for next steps.

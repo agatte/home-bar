@@ -4,7 +4,7 @@ import type { PartySession, PartyMenuRecipe } from '../types';
 import { useApi } from '../hooks/useApi';
 import { usePolling } from '../hooks/usePolling';
 import type { usePartyMode } from '../hooks/usePartyMode';
-import { hostingUrl } from '../lib/hosting';
+import { guestWifiUrl, hostingUrl } from '../lib/hosting';
 import PartyClosing from './PartyClosing';
 import '../hosting.css';
 
@@ -29,8 +29,6 @@ export default function HostingDashboard({ party, session }: {
   }, []);
   const elapsed = Math.max(0, Math.floor((now - Date.parse(session.started_at)) / 60000));
   const hub = hostingUrl();
-  const invite = new URL(hub);
-  invite.hash = 'household-guests';
   const playing = live?.state === 'PLAYING';
   const silent = live?.muted || live?.volume === 0;
 
@@ -41,7 +39,7 @@ export default function HostingDashboard({ party, session }: {
       <div className="hosting-actions">
         <Link className="bar-btn primary" to="/bartender">Bartender</Link>
         <Link className="bar-btn" to="/orders">Orders · {open}</Link>
-        {enabled && <a className="bar-link" href={invite.href} target="_blank" rel="noreferrer">Invite guests ↗</a>}
+        {enabled && !party.error && <a className="bar-btn invite-guests" href={guestWifiUrl()} target="_blank" rel="noopener" referrerPolicy="strict-origin">Invite guests ↗</a>}
       </div>
     </header>
     {party.error && <p role="alert">Party status unavailable. Counts may be out of date. <button onClick={party.refetch}>Retry</button></p>}
@@ -66,9 +64,9 @@ export default function HostingDashboard({ party, session }: {
       <section className="hosting-panel">
         <div className="bar-label">HomeHub</div><h2>In the room</h2>
         {enabled ? <>
-          {live?.mode ? <div className="hosting-drink"><strong>{live.mode === 'social' ? 'Social active' : 'Mode · ' + live.mode}</strong>
+          {live?.mode ? <div className="hosting-drink"><strong>{live.mode === 'social' ? 'Social active' : 'Mode · ' + live.mode.replaceAll('_', ' ')}</strong>
             <small>{live.lights_on == null ? 'Lights unavailable' : live.lights_on + ' lights on'}</small></div>
-            : <p>{room.loading ? 'Checking the room…' : 'Room status unavailable. Orders still work.'}</p>}
+            : <p>{room.loading ? 'Checking the room…' : 'Room status unavailable. You can still take orders.'}</p>}
           <div className="hosting-music">
             <div className="bar-label">{playing ? 'Now playing' : live?.state === 'PAUSED_PLAYBACK' ? 'Paused' : live?.state === 'STOPPED' ? 'Stopped' : 'Sonos'}</div>
             <strong>{live?.track || (playing ? 'Playing' : live?.volume == null ? 'Status unavailable' : 'No track selected')}</strong>

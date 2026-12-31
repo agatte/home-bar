@@ -181,3 +181,16 @@ main.bar-wrap {padding:28px 0 54px}
 .stock-groups button[aria-pressed=true] {border-color:var(--gold);color:var(--gold)}
 .menu-options span {overflow-wrap:anywhere;min-width:0}
 .menu-options small small {color:var(--text-primary);margin-top:3px}
+
+.host :is(h2,h3).text-xs.uppercase {font:650 12px/1.4 "Segoe UI",system-ui,sans-serif;letter-spacing:.12em;color:var(--gold)}
+.direct-menu {padding:6px 16px 8px}
+.direct-menu summary {min-height:44px;line-height:1.45;padding:12px 0;cursor:pointer;color:var(--gold);font-weight:600}
+.direct-menu summary:focus-visible {outline:3px solid var(--gold);outline-offset:2px}
+.host .direct-menu button {min-height:44px}
+@media (prefers-reduced-motion:reduce) {
+  .host *, .guest-menu * {animation:none!important;transition:none!important}
+}
+
+.skip-content {position:fixed;left:10px;top:10px;transform:translateY(-150%);z-index:60;display:flex;align-items:center;padding:10px 16px;min-height:44px;color:var(--bg-base);background:var(--gold);border-radius:12px}
+.skip-content:focus {transform:none}
+#bar-content:focus {outline:none}

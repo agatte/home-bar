@@ -61,7 +61,7 @@ export function ServiceStatus({ service }: { service: Service }) {
     {!queue.loading && !queue.error && !orders.length && <section className="queue-empty">
       <h2>All caught up</h2>
       <p>New orders will appear here while the bar is open.</p>
-      <Link className="bar-link" to="/settings">Party settings →</Link>
+      <Link className="bar-link" to="/plan">Manage party →</Link>
     </section>}
   </>;
 }

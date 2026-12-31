@@ -26,7 +26,8 @@ const valid = (n: number, max: number) => Number.isInteger(n) && n >= 1 && n <= 
 export default function PartyPlanner() {
   const party = useOutletContext<ReturnType<typeof usePartyMode>>();
   if (party.active && party.session) return <HostingDashboard key={party.session.id} party={party} session={party.session} />;
-  if (party.loading) return <p>Checking the bar…</p>;
+  if (party.error) return <p role="alert">Party status unavailable. <button className="bar-link" onClick={party.refetch}>Retry</button></p>;
+  if (party.loading) return <p role="status">Checking the bar…</p>;
   return <Draft />;
 }
 

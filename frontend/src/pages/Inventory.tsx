@@ -57,7 +57,7 @@ export default function Inventory() {
         <div>
           <span className="bar-label">Your collection</span>
           <h1>My Bar</h1>
-          <p>{unavailable ? 'Checking stock…' : bottled + ' bottles · ' + (bottles.length - bottled) + ' pantry items'}</p>
+          <p>{unavailable ? 'Checking stock…' : bottled + (bottled === 1 ? ' bottle · ' : ' bottles · ') + (bottles.length - bottled) + (bottles.length - bottled === 1 ? ' pantry item' : ' pantry items')}</p>
         </div>
         <button className="bar-btn primary" disabled={unavailable} onClick={() => open({})}>+ Add item</button>
       </section>
@@ -68,9 +68,9 @@ export default function Inventory() {
         <aside className="bar-service restock">
           <div className="flex items-center justify-between gap-2">
             <h2>Restock</h2>
-            <button className="bar-link" onClick={() => { setSearch(''); setGroup('Low stock'); }}>
-              {unavailable ? 'Check stock' : low.length + ' low'} ›
-            </button>
+            {!unavailable && low.length > 0 ? <button className="bar-link" onClick={() => { setSearch(''); setGroup('Low stock'); }}>
+              {low.length} low ›
+            </button> : <span className="text-sm">{unavailable ? 'Unavailable' : 'No alerts'}</span>}
           </div>
           {!unavailable && (low.length ? low.slice(0, 4).map(b =>
             <button className="bar-job" key={b.id} onClick={() => open({ bottle: b, refill: true })}>
