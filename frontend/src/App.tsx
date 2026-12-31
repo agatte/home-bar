@@ -1,4 +1,6 @@
-import { useLayoutEffect } from 'react';
+import { isReachable } from './lib/api';
+import { hasUpdate, subscribe } from './lib/install';
+import { useLayoutEffect, useSyncExternalStore } from 'react';
 import { Browse, useBrowseState } from './hooks/useBrowse';
 import { Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import Layout from './components/Layout';
@@ -12,12 +14,36 @@ import GuestMenu from './pages/GuestMenu';
 import OrderQueue from './pages/OrderQueue';
 import Bartender from './pages/Bartender';
 
+function connectionEvents(refresh: () => void) {
+  window.addEventListener('bar-connection', refresh);
+  window.addEventListener('online', refresh);
+  window.addEventListener('offline', refresh);
+  return () => {
+    window.removeEventListener('bar-connection', refresh);
+    window.removeEventListener('online', refresh);
+    window.removeEventListener('offline', refresh);
+  };
+}
+
+function AppNotice() {
+  const online = useSyncExternalStore(connectionEvents, isReachable);
+  const update = useSyncExternalStore(subscribe, hasUpdate);
+  if (online && !update) return null;
+  return <div role="status" className="app-notice">
+    {!online ? 'Offline · Check home Wi-Fi. Changes won’t be queued.' : <>
+      <span>Update available. Finish your current task before reloading.</span>
+      <button type="button" onClick={() => location.reload()}>Reload</button>
+    </>}
+  </div>;
+}
+
 export default function App() {
   const browse = useBrowseState();
   const { pathname } = useLocation();
   useLayoutEffect(() => { window.scrollTo(0, 0); }, [pathname]);
   return (
     <Browse.Provider value={browse}>
+      {!/^\/menu\/?$/.test(pathname) && <AppNotice />}
       <Routes>
         {/* Guest menu — standalone, no Layout wrapper */}
         <Route path="/menu" element={<GuestMenu />} />

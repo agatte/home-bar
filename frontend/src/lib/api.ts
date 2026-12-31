@@ -1,4 +1,12 @@
-const BASE = '';
+let reachable = true;
+
+export const isReachable = () => reachable && navigator.onLine;
+
+function setReachable(value: boolean) {
+  if (value === reachable) return;
+  reachable = value;
+  window.dispatchEvent(new Event('bar-connection'));
+}
 
 async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
   const opts: RequestInit = {
@@ -8,7 +16,12 @@ async function request<T>(method: string, path: string, body?: unknown): Promise
   if (body !== undefined) {
     opts.body = JSON.stringify(body);
   }
-  const res = await fetch(`${BASE}${path}`, opts);
+  const res = await fetch(path, opts).catch(() => {
+    setReachable(false);
+    throw new Error(method === 'GET' ? 'Home Bar is unavailable.' :
+      'Couldn’t confirm this change. Check the current status before trying again.');
+  });
+  setReachable(true);
   if (!res.ok) {
     const err = await res.json().catch(() => ({ detail: res.statusText }));
     const detail = Array.isArray(err.detail)

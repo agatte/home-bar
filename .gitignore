@@ -51,4 +51,7 @@ design-system/
 
 # Screenshots / audit images
 *.png
+!frontend/public/bar-180.png
+!frontend/public/bar-192.png
+!frontend/public/bar-512.png
 .playwright-mcp/
