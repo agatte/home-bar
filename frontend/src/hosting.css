@@ -1,0 +1,30 @@
+.hosting-board,.hosting-panel {display:grid;grid-template-columns:minmax(0,1fr);gap:16px;overflow-wrap:anywhere}
+.hosting-hero,.hosting-panel,.hosting-counts,.hosting-call {background:var(--bg-surface);border:1px solid var(--border-subtle);border-radius:22px;padding:clamp(18px,2.6vw,32px)}
+.hosting-hero {background:url('./assets/coupe.svg') no-repeat right 6% center / auto 95%,linear-gradient(120deg,#31202a,#592b38);padding-right:25%}
+.hosting-hero h1 {font-size:clamp(36px,5vw,64px);margin:10px 0 20px}
+.hosting-actions,.hosting-drink {display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.hosting-actions .bar-link {min-height:44px}
+.hosting-panel .hosting-actions,.hosting-drink {justify-content:space-between}
+.hosting-counts,.hosting-columns {display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:16px}
+.hosting-counts {font-size:14px;color:var(--text-muted)}
+.hosting-counts strong {display:block;color:var(--gold);font:32px Georgia,serif}
+.hosting-columns {grid-template-columns:repeat(2,minmax(0,1fr))}
+.hosting-panel {align-content:start}
+.hosting-panel h2 {font-size:29px}
+.hosting-drink {padding-top:12px;border-top:1px solid var(--border-subtle)}
+.hosting-drink small,.hosting-panel p {font-size:14px;color:var(--text-muted)}
+.hosting-drink small {text-transform:capitalize}
+.hosting-panel .bar-link {min-height:44px}
+.hosting-call,.hosting-board [role=alert] {color:var(--gold)}
+.hosting-music {background:var(--bg-base);border-radius:14px;padding:18px;display:grid;gap:6px}
+.hosting-music strong {font:24px Georgia,serif}
+.hosting-board button:disabled {opacity:.55}
+@media(max-width:720px){
+ .hosting-columns {grid-template-columns:minmax(0,1fr)}
+ .hosting-hero {background-size:96px,cover;background-position:right -8px top -6px,center;padding:18px}
+ .hosting-hero h1 {max-width:78%}
+ .hosting-actions {gap:8px}
+ .hosting-actions .bar-btn {padding-inline:13px}
+ .hosting-counts {grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;font-size:13px}
+ .hosting-counts div:first-child {grid-column:span 2}
+}

@@ -149,6 +149,7 @@ export interface Order {
 }
 
 export interface PartySession {
+  ordering_guests?: number;
   id: number;
   name: string;
   started_at: string;

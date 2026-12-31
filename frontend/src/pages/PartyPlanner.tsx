@@ -5,7 +5,7 @@ import type { usePartyMode } from '../hooks/usePartyMode';
 import { useShopping } from '../hooks/useShopping';
 import api from '../lib/api';
 import { nextField } from '../lib/nextField';
-import { hostingUrl } from '../lib/hosting';
+import HostingDashboard from '../components/HostingDashboard';
 import '../planner.css';
 
 import type { MenuOption as Recipe } from '../types';
@@ -24,6 +24,13 @@ const measure = (amount: number, unit: string) => unit === 'count' ? Number(amou
 const valid = (n: number, max: number) => Number.isInteger(n) && n >= 1 && n <= max;
 
 export default function PartyPlanner() {
+  const party = useOutletContext<ReturnType<typeof usePartyMode>>();
+  if (party.active && party.session) return <HostingDashboard key={party.session.id} party={party} session={party.session} />;
+  if (party.loading) return <p>Checking the bar…</p>;
+  return <Draft />;
+}
+
+function Draft() {
   const draft = useApi<{ plan: Plan | null }>(path);
   const options = useApi<{ recipes: Recipe[] }>('/api/party/options');
   if (draft.error || options.error) return <button className="bar-link" onClick={() => {
@@ -35,7 +42,6 @@ export default function PartyPlanner() {
 
 function Editor({ saved, recipes: original }: { saved: Plan | null; recipes: Recipe[] }) {
   const party = useOutletContext<ReturnType<typeof usePartyMode>>();
-  const { data: health } = useApi<{ home_hub_available: boolean }>('/health');
   const [incoming] = useState(() => Number(new URLSearchParams(location.hash.slice(1)).get('guests')));
   const [recipes, setRecipes] = useState(original);
   const available = recipes.filter(r => r.ready);
@@ -134,19 +140,7 @@ function Editor({ saved, recipes: original }: { saved: Plan | null; recipes: Rec
     }
   }
 
-  if (live || (started && (party.refreshing || party.error))) return <div className="planner">
-    <header><div className="bar-label">Hosting</div><h1>{party.session?.name || 'Your party'}</h1>
-      <p>{party.error ? 'Check party status in Settings.' : 'Your menu is live. Guests can place orders now.'}</p></header>
-    <section className="plan-card">
-      <h2>Host your guests</h2>
-      <p>Use HomeHub for Social, lights, music and guest Wi-Fi invitations.</p>
-      <div className="plan-row">
-        <Link className="bar-btn primary" to="/orders">View orders →</Link>
-        {health?.home_hub_available && <a className="bar-link" target="_blank" rel="noreferrer" href={hostingUrl().href}>HomeHub · Social &amp; invitations ↗</a>}
-        <Link className="bar-link" to="/settings">Party settings &amp; closing →</Link>
-      </div>
-    </section>
-  </div>;
+  if (started && (party.refreshing || party.error)) return <p role="status">Checking the open bar… <Link to="/settings">Party settings</Link></p>;
 
   const gaps = display?.ingredients.filter(i => i.short > 0) ?? [];
   return <div className="planner">

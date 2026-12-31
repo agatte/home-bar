@@ -31,7 +31,7 @@ export default function Layout() {
               }}><Icon name={icon} />{label}</NavLink>
             ))}
           </nav>
-          <Link className="bar-state" to={live ? '/orders' : party.error ? '/settings' : '/plan'}>
+          <Link className="bar-state" to={party.error ? '/settings' : '/plan'}>
             {party.error ? 'Check status' : party.loading ? 'Checking…' : live
               ? (party.last_call ? 'Last call' : 'Bar open') + ' · ' + open : 'Host a party'}
           </Link>

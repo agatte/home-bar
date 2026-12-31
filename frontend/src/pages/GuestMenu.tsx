@@ -25,12 +25,12 @@ function savedTicket(key: string) {
 }
 
 export default function GuestMenu() {
-  const { data, error, refetch } = usePolling<Party>('/api/party/menu', 10000);
+  const { data, error, refetch } = usePolling<Party>('/api/party/menu', 6000);
   return <main className="guest-menu"><div className="guest-wrap">
     <header><Icon name="glass" /> Home Bar</header>
     {error && <p className="guest-alert" role="alert">Can’t reach the bar. <button onClick={refetch}>Retry</button></p>}
     {!data ? !error && <p role="status">Checking the menu…</p> : !data.active ?
-      <section role="status"><h1>The bar is closed</h1><p>The menu will appear here when your host opens the bar.</p></section>
+      <section role="status"><h1>The bar is closed</h1><p>Ordering has ended. Thanks for joining us! Any unfinished tickets have been cancelled.</p></section>
       : <Menu key={data.session_id} party={data} offline={!!error} refresh={refetch} />}
   </div></main>;
 }
@@ -88,7 +88,7 @@ function Menu({ party, offline, refresh }: { party: Party; offline: boolean; ref
       <small>{party.name || 'Tonight’s menu'}</small>
       <h1 tabIndex={-1} ref={top}>{receipt ? 'Your order' : selected ? 'Your drink' : 'Choose a drink'}</h1>
     </div>
-    {party.last_call && <p role="status" className="guest-alert">Last call · Place your final order soon.</p>}
+    {party.last_call && <p role="status" className="guest-alert bar-winding-down"><strong>Last call</strong> · The bar is closing soon. Place your final order now.</p>}
     {issue && <p role="alert" className="guest-alert">{issue}</p>}
     {receipt ? <section aria-live="polite">
       {progress.loading && <p>Checking your order…</p>}

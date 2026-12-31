@@ -57,6 +57,11 @@ async def get_current(session: AsyncSession) -> Optional[dict]:
     # Get order counts
     order_counts = await _get_order_counts(session, session_id)
 
+    guests = await session.scalar(
+        select(func.count(func.distinct(func.lower(func.trim(Order.guest_name)))))
+        .where(Order.session_id == session_id, Order.status != "cancelled")
+    )
+
     # Get venmo username and last_call state
     venmo = await _get_setting(session, "venmo_username")
     last_call = await _get_setting_raw(session, "last_call")
@@ -71,6 +76,7 @@ async def get_current(session: AsyncSession) -> Optional[dict]:
             "started_at": _local_time(party.started_at).isoformat(),
             "menu_recipe_ids": party.menu_recipe_ids,
             "order_counts": order_counts,
+            "ordering_guests": guests,
         },
         "venmo_username": venmo,
     }

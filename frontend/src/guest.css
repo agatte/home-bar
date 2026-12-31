@@ -39,3 +39,5 @@
   .guest-photo {width:62px;height:72px}
   .guest-drinks button span:first-of-type {font-size:21px}
 }
+
+.guest-menu .bar-winding-down {position:sticky;top:8px;z-index:3;background:#fff0c8;color:#63390c;border:1px solid #d5a75c;border-radius:14px;padding:16px}
