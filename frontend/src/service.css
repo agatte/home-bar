@@ -103,7 +103,9 @@
   .service-heading h1 {font-size:30px}
   .counter-nav select {width:100%;font-size:16px}
   .counter-nav label {font-size:0;gap:0;flex:1}
-  .counter-nav a:last-child {display:none}
+  .counter-nav {flex-wrap:wrap;padding-block:8px;gap:6px}
+  .counter-nav label {order:3;flex-basis:100%}
+  .counter-nav a:last-child {margin-left:auto}
   .counter-counts {margin:10px 0}
   .counter-counts button {font-size:13px}
   .counter-counts strong {display:block;font-size:21px;margin:0}

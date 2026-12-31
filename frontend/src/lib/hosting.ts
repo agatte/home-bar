@@ -5,3 +5,10 @@ export function hostingUrl() {
   url.port = url.protocol === 'https:' ? '8443' : '8000';
   return url;
 }
+
+export function guestWifiUrl() {
+  const invite = hostingUrl();
+  invite.searchParams.set('invite', 'wifi');
+  invite.hash = 'household-guests';
+  return invite.href;
+}

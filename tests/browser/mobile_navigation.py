@@ -217,6 +217,49 @@ with sync_playwright() as pw:
         expect(p.locator(".batch-status")).to_contain_text("1 short for 2 servings")
         assert plus.bounding_box() == pos
         p.unroute("**/availability?servings=2")
+    data.update(active=True, session=dict(
+        id=3, name="Summer garden night", started_at="2026-01-01T12:00:00Z",
+        order_counts=dict(pending=2, making=1, ready=1, delivered=3), ordering_guests=4,
+    ))
+    for width in (320, 390, 844, 1366):
+        p.set_viewport_size(dict(width=width, height=740))
+        for path in ("plan", "settings"):
+            p.goto("https://bar.test:8444/" + path)
+            invite = p.get_by_role("link", name="Invite guests")
+            expect(invite).to_have_attribute(
+                "href", "https://bar.test:8443/quiet-atlas/household?invite=wifi#household-guests"
+            )
+            expect(invite).to_have_attribute("referrerpolicy", "strict-origin")
+            expect(invite).to_have_attribute("rel", "noopener")
+            assert invite.bounding_box()["height"] >= 44
+            assert p.evaluate("document.body.scrollWidth <= innerWidth")
+            if path == "settings":
+                expect(p.get_by_label("Guest menu URL")).to_be_hidden()
+                p.locator(".direct-menu summary").press("Enter")
+                expect(p.get_by_label("Guest menu URL")).to_be_visible()
+        p.goto("http://bar.test/bartender")
+        expect(p.get_by_role("link", name="Hosting")).to_have_attribute("href", "/plan")
+    p.goto("http://bar.test/outdated-bookmark")
+    expect(p).to_have_url("http://bar.test/suggestions")
+    p.keyboard.press("Tab")
+    expect(p.get_by_text("Skip to content")).to_be_focused()
+    p.keyboard.press("Enter")
+    expect(p.locator("#bar-content")).to_be_focused()
+    p.route("**/api/party/menu", lambda r: r.fulfill(json=dict(
+        active=True, session_id=3, name="Summer", recipes=recipes, last_call=True,
+    )))
+    p.route("**/api/orders/7/progress", lambda r: r.fulfill(json=dict(
+        id=7, session_id=3, recipe_name="Lemonade", status="making",
+    )))
+    p.evaluate("sessionStorage.setItem('homebar.ticket.3','7')")
+    p.goto("http://bar.test/menu")
+    expect(p.get_by_text("Being made")).to_be_visible()
+    expect(p.locator(".bar-winding-down")).to_contain_text("Check your ticket")
+    p.route("**/api/party/menu", lambda r: r.fulfill(json=dict(active=False)))
+    expect(p.get_by_text("The bar is closed")).to_be_visible(timeout=10000)
+    expect(p.get_by_text("Thanks for joining us!", exact=False)).to_be_visible()
+    p.reload()
+    expect(p.get_by_text("Ordering will be available", exact=False)).to_be_visible()
     assert not errors, errors
     browser.close()
     print("Mobile routes, control sizes, list returns and bottom clearance passed.")

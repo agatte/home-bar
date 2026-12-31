@@ -19,6 +19,7 @@ export default function Layout() {
   ] as const;
   return (
     <div className="host min-h-screen">
+      <button className="skip-content" onClick={() => document.getElementById('bar-content')?.focus()}>Skip to content</button>
       <header className="host-head">
         <div className="bar-wrap">
           <Link className="brand" to="/suggestions"><Icon name="glass" />Home Bar</Link>
@@ -31,13 +32,13 @@ export default function Layout() {
               }}><Icon name={icon} />{label}</NavLink>
             ))}
           </nav>
-          <Link className="bar-state" to={party.error ? '/settings' : '/plan'}>
+          <Link aria-current={pathname === '/plan' ? 'page' : undefined} className="bar-state" to={party.error ? '/settings' : '/plan'}>
             {party.error ? 'Check status' : party.loading ? 'Checking…' : live
               ? (party.last_call ? 'Last call' : 'Bar open') + ' · ' + open : 'Host a party'}
           </Link>
         </div>
       </header>
-      <main className="bar-wrap"><Outlet context={party} /></main>
+      <main className="bar-wrap" id="bar-content" tabIndex={-1}><Outlet context={party} /></main>
     </div>
   );
 }

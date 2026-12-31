@@ -62,6 +62,7 @@ export default function App() {
           <Route path="/settings" element={<Settings />} />
           <Route path="/plan" element={<PartyPlanner />} />
         </Route>
+        <Route path="*" element={<Navigate to="/suggestions" replace />} />
       </Routes>
     </Browse.Provider>
   );

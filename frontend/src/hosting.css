@@ -28,3 +28,12 @@
  .hosting-counts {grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;font-size:13px}
  .hosting-counts div:first-child {grid-column:span 2}
 }
+
+.hosting-actions .invite-guests {color:var(--gold);border-color:var(--gold-border);background:var(--gold-dim)}
+.hosting-hero .hosting-actions {width:fit-content}
+@media(max-width:540px){
+  .hosting-hero .hosting-actions {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));width:100%}
+  .hosting-actions .invite-guests {grid-column:1/-1}
+  .hosting-hero .hosting-actions .bar-btn {padding-inline:6px}
+  .hosting-board .hosting-panel h2 {font-size:26px}
+}

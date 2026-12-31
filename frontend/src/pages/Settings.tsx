@@ -6,7 +6,7 @@ import { Link, useOutletContext } from 'react-router-dom';
 import type { usePartyMode } from '../hooks/usePartyMode';
 import { useApi } from '../hooks/useApi';
 import api from '../lib/api';
-import { hostingUrl } from '../lib/hosting';
+import { guestWifiUrl, hostingUrl } from '../lib/hosting';
 
 export default function Settings() {
   const party = useOutletContext<ReturnType<typeof usePartyMode>>();
@@ -71,8 +71,9 @@ export default function Settings() {
         {health?.home_hub_available ? (
           <div className="mb-5 text-sm text-[var(--text-muted)]">
             <p className="mb-2">{party.active
-              ? 'Your menu is open. In HomeHub, choose Social for lights and music, then use Guest Access to invite guests.'
+              ? 'Your menu is live. Use HomeHub for guest Wi-Fi, lighting and music.'
               : 'Review your ready drinks, save a party for later or start now. Choose Social in HomeHub after opening the bar.'}</p>
+            {party.active && !party.error && <a className="bar-btn primary mb-2" href={guestWifiUrl()} target="_blank" rel="noopener" referrerPolicy="strict-origin">Invite guests ↗</a>}
             <a className="bar-link underline" href={hosting.href} target="_blank" rel="noopener noreferrer">
               Open HomeHub → Household ↗
             </a>
@@ -113,8 +114,9 @@ export default function Settings() {
             )}
 
             {/* Guest menu link + QR code */}
-            <div className="p-5 rounded-xl mb-6" style={{ background: 'var(--bg-base)', border: '1px solid var(--border)' }}>
-              <p className="text-xs text-[var(--text-muted)] mb-3">Direct menu · Trusted devices only. This link requires access to the host network.</p>
+            <details className="direct-menu rounded-xl mb-6" style={{ background: 'var(--bg-base)', border: '1px solid var(--border)' }}>
+              <summary>Direct menu · Trusted devices only</summary>
+              <p className="text-sm text-[var(--text-muted)] mb-3">For devices on your home network. Guests on guest Wi-Fi need a HomeHub invitation.</p>
               <div className="flex flex-col sm:flex-row gap-5 items-center">
                 {/* QR Code */}
                 <div className="shrink-0 p-3 rounded-xl bg-white">
@@ -122,7 +124,7 @@ export default function Settings() {
                 </div>
                 {/* URL + copy */}
                 <div className="w-full sm:flex-1 min-w-0">
-                  <p className="text-xs text-[var(--text-muted)] mb-2">Or share this link:</p>
+                  <p className="text-xs text-[var(--text-muted)] mb-2">Home network link</p>
                   <input id="guest-link" aria-label="Guest menu URL" readOnly value={guestUrl}
                     className="block min-h-11 w-full text-base text-[var(--gold)] bg-transparent py-1" />
                   <span role="status" className="text-sm">{copyMessage}</span>
@@ -135,7 +137,7 @@ export default function Settings() {
                   </button>
                 </div>
               </div>
-            </div>
+            </details>
 
             <PartyClosing party={party} />
           </div>

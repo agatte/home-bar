@@ -4,7 +4,11 @@ Use the [spec](PROJECT_SPEC.md) for behavior and the [journal](DEVELOPMENT_JOURN
 
 ## Hosting verification
 
-The dashboard and corresponding Household music and guest updates are local. After release, verify a fresh invitation through Last Call and closure on both menu and ticket views. Test a known playable favorite at zero, mute and a quiet positive level. Check manual override during the optional Household mic check.
+Owner testing confirmed basic dashboard counts, ticket progress, Last Call and closure. Music, automatic volume and room behavior stay with HomeHub.
+
+1. Verify the new Invite guests shortcut from installed desktop and phone apps after both updates. Check both QR codes, dismissal, expiry and a second guest.
+2. Exercise simultaneous guest orders and verify separate ticket progress. Compare measured stock before and after a real serving.
+3. Improve guest drink descriptions and browsing for longer menus. Preserve the separation between the invited app and the trusted menu.
 
 ## Released design and review order
 

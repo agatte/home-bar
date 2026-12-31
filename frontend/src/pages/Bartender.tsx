@@ -115,7 +115,7 @@ export default function Bartender() {
             </optgroup>)}
           </select>
         </label>}
-        <Link className="bar-link" to="/suggestions">Home Bar</Link>
+        <Link className="bar-link" to="/plan">Hosting →</Link>
       </header>
       <ServiceStatus service={service} />
       {current && <>

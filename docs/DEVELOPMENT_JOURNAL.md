@@ -1,5 +1,11 @@
 # Development journal
 
+## 2026-12-31 · Desktop and phone usability audit
+
+- Owner testing confirmed basic counts and guest notices through closure. The invitation shortcut landed above the Wi-Fi controls as Household loaded.
+- Updated dashboard and Settings invitations, separated trusted menu sharing, restored the phone return path from Bartender, and clarified stock, recipe, planner and guest states. Checked synthetic screens from 320 to 1366 pixels. The invitation dialog requires the companion HomeHub update.
+- Release and device verification remain separate. No real invitations were created during the audit.
+
 ## 2026-12-31 · Hosting dashboard and guest notices
 
 - Owner rehearsal confirmed Social lighting, invitation, guest ordering, ticket updates and cancellation. Some favorites failed to queue and another started silently.
