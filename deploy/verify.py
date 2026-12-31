@@ -38,6 +38,10 @@ def verify(port=8001):
     for ext in (".js", ".css"):
         if not any(asset.endswith(ext) for asset in assets):
             raise SystemExit(f"STOP no {ext} entry in build")
+    manifest = json.loads(read("/manifest.webmanifest", port))
+    if manifest.get("start_url") != "/suggestions" or manifest.get("display") != "standalone":
+        raise SystemExit("STOP check Home Bar installation metadata")
+    assets.extend(["/manifest.webmanifest", "/sw.js", "/bar-180.png", "/bar-192.png", "/bar-512.png"])
     for asset in assets:
         if read(asset, port) != (DIST / asset[1:]).read_bytes():
             raise SystemExit(f"STOP running asset differs from build at {asset}")

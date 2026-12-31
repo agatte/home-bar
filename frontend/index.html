@@ -3,11 +3,19 @@
   <head>
     <meta charset="UTF-8" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, interactive-widget=resizes-content" />
+    <link rel="apple-touch-icon" sizes="180x180" href="/bar-180.png" />
+    <meta name="theme-color" content="#1c161c" />
+    <meta name="apple-mobile-web-app-title" content="Home Bar" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, interactive-widget=resizes-content, viewport-fit=cover" />
     <title>Home Bar</title>
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root"><div class="bar-launch" role="status">
+      <img src="/bar-192.png" width="96" height="96" alt="" />
+      <span>Opening Home Bar…</span>
+      <a href="">Retry</a>
+    </div></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

@@ -109,15 +109,24 @@ if FRONTEND_DIST.exists():
         async def dispatch(self, request, call_next):
             response = await call_next(request)
             path = request.url.path
+            if path.startswith("/api") or path == "/health":
+                response.headers["Cache-Control"] = "no-store"
+            elif path in ("/sw.js", "/manifest.webmanifest", "/index.html"):
+                response.headers["Cache-Control"] = "no-cache"
+                if path == "/manifest.webmanifest" and response.status_code == 200:
+                    response.headers["Content-Type"] = "application/manifest+json"
             # If the response is 404 and it's NOT an API/health route,
             # serve the SPA index.html for client-side routing
             if (
                 response.status_code == 404
                 and not path.startswith("/api")
                 and path != "/health"
+                and not path.startswith("/assets/")
+                and path not in ("/sw.js", "/manifest.webmanifest")
             ):
                 return Response(
                     content=_INDEX_HTML,
+                    headers={"Cache-Control": "no-cache"},
                     media_type="text/html",
                     status_code=200,
                 )

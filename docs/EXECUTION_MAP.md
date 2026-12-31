@@ -17,9 +17,9 @@ The owner selected the [combined design](design/combined.html). The [design road
 
 Server verification passed. Initial owner review covered navigation, My Bar, Recipes and Discover. First recheck the phone editor with browser controls and keyboard visible. Track any remaining scrolling or tap delays by screen. Then test planning across two devices, the queue and timers, and the hosting checks below. Finish with a full rehearsal.
 
-The household staples release passed server checks. Next verify the additive database update and one-time import repairs on the owner-run release. Check sugar without an amount, bananas by count, Gold Rush, required mint, Whiskey Sour swaps and agreement between Almost ready and Discover shopping. Check that Settings and Social start from available drinks, that custom menus survive Social, and that empty stock never opens the full catalogue. Confirm stable servings controls, editor scroll boundaries, keyboard navigation and Tip Jar feedback on a real phone.
+The owner verified sugar, bananas and party menu groups. Keep the end-to-end guest and room checks below for a physical rehearsal.
 
-The next planned feature is [standalone PWA installation](DESIGN_ROADMAP.md#next-steps) on phone and desktop. Keep the ordinary browser experience usable throughout.
+[Standalone PWA installation](DESIGN_ROADMAP.md#next-steps) is ready for a private HTTPS deployment. Verify the certificate and trusted-network restrictions before activation. Check installation, relaunch, safe areas, connectivity recovery, a release update and the HomeHub link on real devices. Keep the HTTP integration working.
 
 | Order | Next work | Done when |
 | --- | --- | --- |

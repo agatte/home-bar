@@ -27,6 +27,22 @@ Use Python 3.12 or 3.13 and Node 24. From a fresh checkout create a virtual envi
 
 The database is `data/home_bar.db` inside each installation. A root-level database is unused. Never replace the deployed database with a workstation copy.
 
+## Install Home Bar on a phone or desktop
+
+Home Bar stays on the home network. Its icon opens Discover directly. The server and home Wi-Fi must be available for live data.
+
+1. Once local HTTPS is enabled, open **Settings → Install Home Bar** on the trusted network. Follow **Open secure Home Bar** if using the old HTTP address. Use the address that matches the trusted certificate. Stop if a certificate warning appears.
+2. On iPhone or iPad use Safari → Share → Add to Home Screen. Enable Open as Web App if offered. In Edge or Chrome use **Install app** when offered or the browser install menu. On Mac, Safari also offers File → Add to Dock.
+3. Launch from the new icon and check My Bar, Party Mode and the Household link. The HomeHub dashboard opens separately. Finish any active tickets before switching origins. Browser-local timers and drafts can remain in the old browser.
+
+### Local HTTPS setup for the owner-run release
+
+- Keep HomeHub using the existing Home Bar HTTP endpoint on port 8001. Keep the HomeHub dashboard on 8443. No changes to HomeHub, guest Wi-Fi, publishing, DNS or external hosting are needed.
+- Use a trusted server certificate with the specific home LAN IPv4 in its IP subject alternative names. A certificate already issued for that address can cover a different port if its use by this service is approved. The Home Bar service account must already have access to the certificate and key. Keep them outside the repository. Do not copy other application settings, relax key permissions or disable certificate checks.
+- In Home Bar’s private server environment set `BAR_TLS_HOST` to that IPv4, `BAR_TLS_CERTFILE` to the absolute certificate chain path and `BAR_TLS_KEYFILE` to the absolute unencrypted key path. `BAR_TLS_PORT` defaults to 8444. Limit both Home Bar ports to trusted devices. Do not forward them publicly or allow guest access. The new socket has the same host controls as HTTP.
+- Follow the release checks below between parties. The optional listener uses the same application process as HTTP. One worker runs without development reload. Missing or invalid TLS configuration or a busy port can prevent startup. To recover, revert only the new environment settings and restart Home Bar. Keep the database in place.
+- Check the install link on a trusted phone and desktop, then verify the manifest, launch, offline message and reconnect. The HTTP app still works when TLS is unconfigured. For a local regression check after building, run `python tests/browser/install.py` with Edge and Python Playwright installed.
+
 ## Track pantry ingredients
 
 In **My Bar → Add item**, use **On hand** for basics like sugar when the exact amount does not matter. For fruit, choose **Count**. Weight uses grams and liquids use milliliters. Existing entries keep their old measurements until edited. If a tracked ingredient is also checked in **Settings → Household staples**, uncheck it there to enable deductions.

@@ -1,5 +1,12 @@
 # Development journal
 
+## 2026-12-31 · Installable Home Bar
+
+- Owner confirmed sugar, bananas and Party Mode on the previous release. Added a standalone app identity, local icons, installation help and a Discover launch page. Replaced remote font loading with the local fallback stack.
+- Optional private HTTPS shares the existing server lifecycle with HTTP. HomeHub’s status and order integration remains on its original endpoint. The guest menu has no host install prompt. Failed navigation shows a reconnect page. The worker has no cache or write queue.
+- Local checks passed with 233 Python tests, four Node tests, lint, production build, synthetic HomeHub hosting, loopback HTTP and HTTPS, and Edge installability at 390 and 1366 pixels. Tested simulated install events, offline recovery, update notices and guest separation. Mobile regression checks included 320-pixel and landscape layouts.
+- Pending release, trusted-network verification and actual installation on owner devices. See the [installation instructions](../README.md#install-home-bar-on-a-phone-or-desktop).
+
 ## 2026-12-30 · Solid ingredients and one-ingredient gaps
 
 - My Bar suggests tracking units and keeps earlier liquid measurements intact. Count and gram balances follow preparation and delivery. On hand entries need no amount.

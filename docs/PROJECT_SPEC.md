@@ -62,6 +62,12 @@ The standalone service runs on port 8001. HomeHub reads a summary and can reques
 - On first startup after the upgrade, repair imported fractional juice quantities and required muddled ingredients. Skip custom recipes and preserve duplicate names. Add six house recipes through the existing importer, including a [Gold Rush](https://www.liquor.com/recipes/gold-rush/) with honey syrup mixed during prep.
 - Ingredient hierarchy seeded at startup
 
+### Local installation
+
+- The host manifest uses a stable root ID, standalone display and Discover start URL. The host offers installation in Settings on secure origins. The trusted-device guest menu omits the manifest and install controls. The HomeHub guest gateway stays separate.
+- Keep port 8001 for HomeHub and ordinary browser use. Optional local HTTPS binds one private IPv4 or loopback address, default port 8444. Both listeners share one Uvicorn lifecycle, database and party lock. Health advertises the install URL only after startup.
+- The service worker only handles failed host navigations. It stores no app data, queues no writes and leaves API and guest requests alone. API and health responses use no-store. HTML, worker and manifest revalidate. A changed Vite entry offers a manual reload on return or during extended use. Avoid automatically refreshing a bartender or editor session.
+
 ### Suggestion Engine ("What Can I Make?")
 - Hierarchy-aware inventory matching with ancestor traversal
 - Discover lists suggestions up to two ingredients short. The exact filters exclude substitutions and skipped requirements. All matches shows these with a review note. The host recipe list requests strict matching for Can Make. Existing API consumers retain the default tolerance rules.

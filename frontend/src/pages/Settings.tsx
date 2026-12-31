@@ -1,4 +1,5 @@
 import { useRef, useState } from 'react';
+import InstallCard from '../components/InstallCard';
 import { QRCodeSVG } from 'qrcode.react';
 import type { MenuOption, Readiness } from '../types';
 import { Link, useOutletContext } from 'react-router-dom';
@@ -15,7 +16,7 @@ export default function Settings() {
   const party = useOutletContext<ReturnType<typeof usePartyMode>>();
   const { data: recipesData, error: menuError, refetch: refreshMenu } =
     useApi<{ recipes: MenuOption[] }>('/api/party/options');
-  const { data: health } = useApi<{ local_ip: string; home_hub_available: boolean; controls_configured: boolean }>('/health');
+  const { data: health } = useApi<{ install_url?: string | null; local_ip: string; home_hub_available: boolean; controls_configured: boolean }>('/health');
   const allRecipes = recipesData?.recipes || [];
 
   const [importing, setImporting] = useState(false);
@@ -99,7 +100,7 @@ export default function Settings() {
   const url = new URL('/menu', window.location.origin);
   if (['localhost', '127.0.0.1', '[::1]'].includes(url.hostname) && health?.local_ip) {
     url.hostname = health.local_ip;
-    url.port = '8001';
+    if (url.protocol === 'http:') url.port = '8001';
   }
   const guestUrl = url.href;
   // HomeHub runs alongside Home Bar. The backend URL can be loopback-only.
@@ -118,6 +119,7 @@ export default function Settings() {
     <div className="bar-settings max-w-2xl mx-auto">
       <h1 className="text-4xl text-[var(--text-primary)] mb-10" style={{ fontFamily: "'Playfair Display', serif" }}>Settings</h1>
 
+      <InstallCard url={health?.install_url} />
       {/* PARTY MODE */}
       <div className="glass-card p-4 sm:p-8 mb-6">
         <h2 className="text-xs uppercase tracking-[0.2em] text-[var(--text-muted)] mb-3">Party Mode</h2>
@@ -345,7 +347,7 @@ export default function Settings() {
       <div className="glass-card p-4 sm:p-8">
         <h2 className="text-xs uppercase tracking-[0.2em] text-[var(--text-muted)] mb-5">About</h2>
         <dl className="text-sm space-y-3">
-          {[['Backend', 'FastAPI + SQLite'], ['Port', '8001']].map(([l, v]) => (
+          {[['Backend', 'FastAPI + SQLite'], ['Connection', location.origin]].map(([l, v]) => (
             <div key={l} className="flex justify-between"><dt className="text-[var(--text-muted)]">{l}</dt><dd className="font-mono text-xs text-[var(--text-secondary)]">{v}</dd></div>
           ))}
         </dl>

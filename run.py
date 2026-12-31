@@ -7,6 +7,11 @@ from backend.config import settings
 
 def main() -> None:
     """Start the Home Bar server."""
+    if any((settings.BAR_TLS_HOST, settings.BAR_TLS_CERTFILE, settings.BAR_TLS_KEYFILE)):
+        from backend.local_https import local_server
+
+        local_server(settings).run()
+        return
     uvicorn.run(
         "backend.main:app",
         host="0.0.0.0",

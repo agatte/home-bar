@@ -26,6 +26,12 @@ class Settings(BaseSettings):
     LOG_LEVEL: str = "INFO"
     TIMEZONE: str = "America/Indiana/Indianapolis"
 
+    # Optional second listener for trusted LAN installations.
+    BAR_TLS_HOST: str | None = None
+    BAR_TLS_PORT: int = 8444
+    BAR_TLS_CERTFILE: Path | None = None
+    BAR_TLS_KEYFILE: Path | None = None
+
     # TheCocktailDB — "1" = free tier, Patreon key = full access
     COCKTAILDB_API_KEY: str = "1"
 
